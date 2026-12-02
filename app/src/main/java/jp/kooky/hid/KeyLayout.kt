@@ -146,10 +146,11 @@ object KeyLayout {
     private const val AR = 3.5f / 3
     private val bigArrows = lowArrows.map { it.copy(w = AR) }
 
-    // 左のスペースは少しだけ真ん中側へ（3.25 → 3.75）
+    // 左のスペースは右と同じ大きさ（2）にして、そのぶん ctrl・opt・⌘・英数 を大きく（左の段の幅 7.75 は同じ）
+    private const val LB = (7.75f - 2f) / 4
     private fun splitBottom(): List<Def> = listOf(
-        mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
-        k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.75f),
+        mod("ctrl", HidKeys.CTRL, LB), mod("opt", HidKeys.ALT, LB), mod("⌘", HidKeys.CMD, LB),
+        k("英数", HidKeys.EISU, w = LB), k("space", HidKeys.SPACE, w = 2f),
         flexOf(GAP),   // 真ん中は使わない
         gapOf(1.25f), k("space", HidKeys.SPACE, w = 2f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
     ) + bigArrows

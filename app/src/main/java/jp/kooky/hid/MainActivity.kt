@@ -101,8 +101,8 @@ class MainActivity : ComponentActivity() {
             val p = Theme.palette(light, st.accent)
             SideEffect {
                 // 縦横はアプリの中のボタンで決める（端末の自動回転がオフでも横にできる）
-                val want = if (st.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                // 横向き専用（左右どちらに倒しても正しい向きになる）
+                val want = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 if (requestedOrientation != want) requestedOrientation = want
                 val c = WindowCompat.getInsetsController(window, window.decorView)
                 c.isAppearanceLightStatusBars = light
@@ -272,9 +272,6 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 T("未接続", ui.style(14, ui.sub))
             }
         }
-        // 縦横の切り替え（押すと、今と反対の向きになる）
-        T(if (wide) "⟲ 縦" else "⟳ 横", ui.style(15, ui.accent),
-            Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.buzz(); onRotate() }.padding(8.dp))
         T("設定", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(8.dp))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))
@@ -575,61 +572,68 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
 private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, openReleases: () -> Unit, startTest: () -> Unit, close: () -> Unit) {
   // 下の画面のキーに触れないよう、タップをここで受け止める
   Box(Modifier.fillMaxSize().background(ui.bg).pointerInput(Unit) { detectTapGestures { } }) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
-    ) {
+    // 横向き専用：左右2列に分けて、スクロールを少なくする
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("設定", ui.style(22, ui.accent), Modifier.weight(1f))
             T("閉じる", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { close() }.padding(8.dp))
         }
+        Row(Modifier.fillMaxSize()) {
+            // ── 左の列：キーボード ──
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 12.dp)) {
+                Section(ui, "キーボード")
+                ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
+                SliderRow(ui, "真ん中のすき間（キー何個分）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
+                ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
+                Label(ui, "iPad側のキーボード配列")
+                Row {
+                    Choice(ui, "US", !st.jis) { update(st.copy(jis = false)) }
+                    Choice(ui, "JIS", st.jis) { update(st.copy(jis = true)) }
+                }
+                Note(ui, "iPadが鍵をどちらの配列として受け取っているかに合わせます（記号の並びが変わります）。")
 
-        Section(ui, "iPad側のキーボード配列")
-        Note(ui, "iPadの 設定＞一般＞キーボード＞ハードウェアキーボード の配列に合わせてください。「キー」タブの記号の並びが変わります。")
-        Row {
-            Choice(ui, "US", !st.jis) { update(st.copy(jis = false)) }
-            Choice(ui, "JIS", st.jis) { update(st.copy(jis = true)) }
+                Section(ui, "なぞってポインタ（フュージョン）")
+                ToggleRow(ui, "文字の段をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
+                SliderRow(ui, "なぞったと判定する距離（大きいほど出にくい）", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
+                SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
+
+                Section(ui, "押す位置の調整（精度テスト）")
+                Note(ui, "お手本の文を打つと、押す位置のずれを左手・右手それぞれ調べて、判定位置を自動で合わせます。テスト中はiPadに送りません。")
+                T("今の調整：左手 左右${signed(st.lDx)}・上下${signed(st.lDy)}dp ／ 右手 左右${signed(st.rDx)}・上下${signed(st.rDy)}dp",
+                    ui.style(13, ui.sub), Modifier.padding(vertical = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Btn(ui, "精度テスト", Modifier.weight(1f), startTest)
+                    Btn(ui, "初期に戻す", Modifier.weight(1f)) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(ui.line.copy(alpha = 0.4f)))
+            // ── 右の列：ポインタ・画面・アプリ ──
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 12.dp)) {
+                Section(ui, "ポインタ・スクロール")
+                SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
+                SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
+                ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
+
+                Section(ui, "画面")
+                Label(ui, "色")
+                Row { Theme.order.forEach { m -> Choice(ui, Theme.names[m], st.theme == m) { update(st.copy(theme = m)) } } }
+                Label(ui, "差し色")
+                AccentPicker(ui, st.accent) { update(st.copy(accent = it)) }
+                Label(ui, "文字")
+                Row { AppFonts.order.take(2).forEach { f -> Choice(ui, AppFonts.names[f], st.font == f) { update(st.copy(font = f)) } } }
+                Row { AppFonts.order.drop(2).forEach { f -> Choice(ui, AppFonts.names[f], st.font == f) { update(st.copy(font = f)) } } }
+                ToggleRow(ui, "振動", st.vibrate) { update(st.copy(vibrate = it)) }
+
+                Section(ui, "接続・アプリ")
+                Btn(ui, "前回の接続先を忘れる", Modifier.fillMaxWidth()) { Hid.forgetHost() }
+                Spacer(Modifier.height(8.dp))
+                Btn(ui, "UPDATE（最新版を開く）", Modifier.fillMaxWidth(), openReleases)
+                T("バージョン ${BuildConfigLite.versionName(ui)}", ui.style(13, ui.sub), Modifier.padding(top = 8.dp))
+                Note(ui, "フォント Kaisei Tokumin・Yuji Syuku は SIL Open Font License 1.1 で使っています。")
+                Spacer(Modifier.height(30.dp))
+            }
         }
-
-        Section(ui, "キーボードの調整")
-        Note(ui, "綴と同じ精度テストです。お手本の文を「キー」タブで打つと、押す位置のずれを左手・右手それぞれ調べて、キーの判定位置を自動で合わせます。テスト中はiPadに送りません。")
-        T("今の調整：左手 左右${signed(st.lDx)}・上下${signed(st.lDy)}dp ／ 右手 左右${signed(st.rDx)}・上下${signed(st.rDy)}dp",
-            ui.style(13, ui.sub), Modifier.padding(vertical = 6.dp))
-        Btn(ui, "精度テストをはじめる", Modifier.fillMaxWidth(), startTest)
-        Spacer(Modifier.height(8.dp))
-        Btn(ui, "調整値を初期に戻す", Modifier.fillMaxWidth()) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
-        ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
-        ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
-        SliderRow(ui, "分けたときの真ん中のすき間（キー何個分）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
-        Note(ui, "分けたときは、右下の矢印キーをなぞるとトラックパッド（2本指でスクロール）、タップで矢印。。の右の●がクリックです。")
-        ToggleRow(ui, "フュージョン（文字の3段をなぞるとトラックパッド）", st.fusion) { update(st.copy(fusion = it)) }
-        SliderRow(ui, "なぞったと判定する距離（dp・大きいほどカーソルが出にくい）", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
-        SliderRow(ui, "打ったあとトラックパッドにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
-        Note(ui, "モキボのFusion Keyboardを参考にした操作です。タップでキー、なぞるとポインタ、2本指でなぞるとスクロール。真ん中の●はクリックです。")
-
-        Section(ui, "トラックパッド")
-        SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
-        SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
-        ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
-
-        Section(ui, "画面")
-        Label(ui, "色")
-        Row { Theme.order.forEach { m -> Choice(ui, Theme.names[m], st.theme == m) { update(st.copy(theme = m)) } } }
-        Label(ui, "差し色")
-        AccentPicker(ui, st.accent) { update(st.copy(accent = it)) }
-        Label(ui, "文字")
-        Column { AppFonts.order.forEach { f -> Choice(ui, AppFonts.names[f], st.font == f) { update(st.copy(font = f)) } } }
-        ToggleRow(ui, "振動", st.vibrate) { update(st.copy(vibrate = it)) }
-
-        Section(ui, "接続")
-        Btn(ui, "前回の接続先を忘れる", Modifier.fillMaxWidth()) { Hid.forgetHost() }
-
-        Section(ui, "アプリ")
-        T("バージョン ${BuildConfigLite.versionName(ui)}", ui.style(13, ui.sub))
-        Spacer(Modifier.height(8.dp))
-        Btn(ui, "UPDATE（最新版を開く）", Modifier.fillMaxWidth(), openReleases)
-        Spacer(Modifier.height(10.dp))
-        Note(ui, "フォント Kaisei Tokumin・Yuji Syuku は SIL Open Font License 1.1 で使っています。")
-        Spacer(Modifier.height(40.dp))
     }
   }
 }
