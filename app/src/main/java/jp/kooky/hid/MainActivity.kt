@@ -190,8 +190,7 @@ private fun App(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     0 -> PadTab(ui, st, wide)
-                    1 -> KeysTab(ui, st, wide)
-                    else -> TextTab(ui, st)
+                    else -> KeysTab(ui, st, wide)
                 }
             }
         }
@@ -287,7 +286,7 @@ private fun ModRow(ui: Ui, wide: Boolean) {
 @Composable
 private fun Tabs(ui: Ui, tab: Int, onTab: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        listOf("操作", "キー", "文字").forEachIndexed { i, name ->
+        listOf("操作", "キー").forEachIndexed { i, name ->
             Column(
                 Modifier.weight(1f).clickable { onTab(i) }.padding(top = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -530,38 +529,6 @@ private fun RowScope.LayoutKey(ui: Ui, k: KeyLayout.Def, shift: Boolean) {
     }
 }
 
-// ── 文字タブ：Galaxyのキーボードで打って送る ──
-@Composable
-private fun TextTab(ui: Ui, st: Settings) {
-    var text by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().imePadding().padding(12.dp)) {
-        T("Galaxyのキーボードで打って、まとめてiPadに送ります。英数字・記号・改行だけ送れます（日本語はiPad側の日本語入力で、「キー」タブから打ってください）。",
-            ui.style(12, ui.sub))
-        Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ui.area).padding(12.dp)
-        ) {
-            BasicTextField(
-                value = text, onValueChange = { text = it },
-                textStyle = ui.style(16), cursorBrush = SolidColor(ui.accent),
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (note.isNotEmpty()) { Spacer(Modifier.height(6.dp)); T(note, ui.style(12, ui.sub)) }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(ui, "消す", Modifier.weight(1f)) { text = ""; note = "" }
-            Btn(ui, "送る", Modifier.weight(2f)) {
-                if (!Hid.connected) { note = "iPadにつながっていません"; return@Btn }
-                val skipped = Hid.typeText(text, st.jis)
-                note = if (skipped > 0) "送れない文字が${skipped}文字ありました（日本語など）" else "送りました"
-                text = ""
-            }
-        }
-    }
-}
-
 // ── 接続先 ──
 @Composable
 private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit) {
@@ -613,7 +580,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
         }
 
         Section(ui, "iPad側のキーボード配列")
-        Note(ui, "iPadの 設定＞一般＞キーボード＞ハードウェアキーボード の配列に合わせてください。「文字」タブで送る記号に関係します。")
+        Note(ui, "iPadの 設定＞一般＞キーボード＞ハードウェアキーボード の配列に合わせてください。「キー」タブの記号の並びが変わります。")
         Row {
             Choice(ui, "US", !st.jis) { update(st.copy(jis = false)) }
             Choice(ui, "JIS", st.jis) { update(st.copy(jis = true)) }
