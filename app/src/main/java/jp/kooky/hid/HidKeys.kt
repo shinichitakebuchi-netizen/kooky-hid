@@ -99,10 +99,15 @@ object Keys {
     var typed by mutableStateOf("")
         private set
 
+    /** 表示をひらがなにするか（かな→オン、英数→オフ、入力切替で反転。iPad側の状態は分からないので推定） */
+    var kana by mutableStateOf(true)
+
     private fun record(code: Int) {
         val m = mask()
         if (m and (HidKeys.CMD or HidKeys.CTRL or HidKeys.ALT) != 0) return   // ショートカットは表示しない
         when (code) {
+            HidKeys.KANA -> kana = true
+            HidKeys.EISU -> kana = false
             HidKeys.BACKSPACE -> typed = typed.dropLast(1)
             HidKeys.ENTER, HidKeys.ESC -> typed = ""
             else -> {
@@ -146,6 +151,7 @@ object Keys {
 
     /** ショートカット（例：command＋C）。画面で選んでいる修飾キーも足す */
     fun combo(mod: Int, code: Int) {
+        if (mod == HidKeys.CTRL && code == HidKeys.SPACE) kana = !kana   // 入力切替
         Hid.keyboard(mod or mask(), listOf(code))
         Hid.keyboard(0, emptyList())
         clearOnce()
