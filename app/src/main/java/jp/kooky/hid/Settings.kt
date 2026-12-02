@@ -1,0 +1,43 @@
+package jp.kooky.hid
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** 設定値（SharedPreferences に保存） */
+data class Settings(
+    val theme: Int = Theme.DARK,            // 墨／白練／移ろい
+    val accent: Int = Theme.DEFAULT_ACCENT, // 差し色
+    val font: Int = AppFonts.SYSTEM,
+    val pointerSpeed: Float = 1.6f,         // ポインタの速さ
+    val scrollSpeed: Float = 1.0f,          // スクロールの速さ
+    val scrollInvert: Boolean = false,      // スクロールの向きを逆にする
+    val jis: Boolean = false,               // iPad側のキーボード配列（false=US / true=JIS）
+    val vibrate: Boolean = true,
+) {
+    fun save(p: SharedPreferences) {
+        p.edit()
+            .putInt("theme", theme).putInt("accent", accent).putInt("font", font)
+            .putFloat("pointerSpeed", pointerSpeed).putFloat("scrollSpeed", scrollSpeed)
+            .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
+            .putBoolean("vibrate", vibrate)
+            .apply()
+    }
+
+    companion object {
+        fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences("kooky_hid", Context.MODE_PRIVATE)
+
+        fun load(p: SharedPreferences): Settings {
+            val d = Settings()
+            return Settings(
+                theme = p.getInt("theme", d.theme),
+                accent = p.getInt("accent", d.accent),
+                font = p.getInt("font", d.font),
+                pointerSpeed = p.getFloat("pointerSpeed", d.pointerSpeed),
+                scrollSpeed = p.getFloat("scrollSpeed", d.scrollSpeed),
+                scrollInvert = p.getBoolean("scrollInvert", d.scrollInvert),
+                jis = p.getBoolean("jis", d.jis),
+                vibrate = p.getBoolean("vibrate", d.vibrate),
+            )
+        }
+    }
+}
