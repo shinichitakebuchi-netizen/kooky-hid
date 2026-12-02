@@ -200,6 +200,7 @@ private fun App(
 
     var showSettings by remember { mutableStateOf(false) }
     var showDevices by remember { mutableStateOf(false) }
+    var showIpad by remember { mutableStateOf(false) }   // iPadの操作ボタンの帯
     // 「操作」タブはなくして、キーボードだけにした（タブの値は 1＝キー で固定）
     var tab by remember { mutableIntStateOf(1) }
     // 横向き：上の帯にタブを入れて、各画面を横に並べる
@@ -211,7 +212,8 @@ private fun App(
     Box(Modifier.fillMaxSize().background(ui.c.nav).systemBarsPadding()) {
         Column(Modifier.fillMaxSize().background(ui.c.kb)) {
             TopBar(ui, wide, tab, { tab = it }, showTyped = true, onStatus = { showDevices = true }, onSettings = { showSettings = true },
-                onRotate = { update(st.copy(landscape = !st.landscape)) })
+                onRotate = { update(st.copy(landscape = !st.landscape)) }, ipadOpen = showIpad, onIpad = { showIpad = !showIpad })
+            if (showIpad && Hid.status == Hid.Status.CONNECTED) IpadBar(ui) { showIpad = false }
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
@@ -229,7 +231,8 @@ private fun App(
 }
 
 @Composable
-private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTyped: Boolean, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit) {
+private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTyped: Boolean, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit,
+                   ipadOpen: Boolean = false, onIpad: () -> Unit = {}) {
     // ネイビーのナビゲーションバー（高さは固定。打った文字が出てもキーボードの大きさが変わらない）
     Row(
         Modifier.fillMaxWidth().background(ui.c.nav).height(if (wide) 48.dp else 56.dp).padding(horizontal = 14.dp),
@@ -280,9 +283,49 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
             }
         }
         Spacer(Modifier.width(4.dp))
+        // iPadの操作（ホーム・アプリ切り替えなど）の帯を開く
+        if (connected) T(if (ipadOpen) "iPad ▴" else "iPad ▾", ui.style(17, ui.c.tint),
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onIpad() }.padding(horizontal = 10.dp, vertical = 8.dp))
         // iOS のツールバーと同じ、青い文字だけのボタン
         T("設定", ui.style(17, ui.c.tint),
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(horizontal = 10.dp, vertical = 8.dp))
+    }
+}
+
+/**
+ * iPadの操作ボタン（iPadのキーボードショートカットを送る）。
+ *  ホーム ⌘H／アプリ切替 ⌘Tab／検索 ⌘Space／Dock ⌘⌥D／スクショ ⌘⇧3／スクショ＋編集 ⌘⇧4／ウインドウを閉じる ⌘W
+ *  「⌘長押し」は押している間だけ ⌘ を押しっぱなしにする（今のアプリのショートカット一覧が出る）
+ */
+@Composable
+private fun IpadBar(ui: Ui, close: () -> Unit) {
+    val cmd = HidKeys.CMD
+    val items = listOf(
+        "ホーム" to (cmd to HidKeys.letter('h')),
+        "アプリ切替" to (cmd to HidKeys.TAB),
+        "検索" to (cmd to HidKeys.SPACE),
+        "Dock" to ((cmd or HidKeys.ALT) to HidKeys.letter('d')),
+        "スクショ" to ((cmd or HidKeys.SHIFT) to 0x20),        // 3
+        "スクショ＋編集" to ((cmd or HidKeys.SHIFT) to 0x21),   // 4
+        "閉じる" to (cmd to HidKeys.letter('w')),
+    )
+    Row(
+        Modifier.fillMaxWidth().background(ui.c.nav).horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (label, k) ->
+            Box(
+                Modifier.padding(horizontal = 3.dp).height(36.dp).shadow(1.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp)).background(ui.c.navFill)
+                    .clickable { ui.buzz(); Keys.combo(k.first, k.second); close() }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(label, ui.style(15, ui.c.onNav)) }
+        }
+        // ⌘ を押している間だけ押しっぱなし → iPadにショートカットの一覧が出る
+        HoldBox(ui, "⌘長押しで一覧", Modifier.padding(horizontal = 3.dp).height(42.dp).width(130.dp), 14,
+            onDown = { Hid.keyboard(HidKeys.CMD, emptyList()) }, onUp = { Hid.keyboard(0, emptyList()) })
     }
 }
 
