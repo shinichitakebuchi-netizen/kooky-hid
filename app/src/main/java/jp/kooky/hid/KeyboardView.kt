@@ -521,9 +521,15 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h, fnCode = HidKeys.END, fnLabel = "end"))
                 }
-                // 矢印パッドは、下の段までまるごとのばす
-                d.kind == KeyLayout.ARROWPAD && ri + 1 < rowH.size ->
-                    out.add(KRect(0, "", "", d.kind, false, x, y, w, h + rowH[ri + 1]))
+                // 矢印キー（2段ぶんの大きさ）：← と → は縦長、真ん中の列に ↑ と ↓
+                d.kind == KeyLayout.ARROWPAD && ri + 1 < rowH.size -> {
+                    val t = w / 3
+                    val hh = h + rowH[ri + 1]
+                    out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, false, x, y, t, hh, fnCode = HidKeys.HOME, fnLabel = "home"))
+                    out.add(KRect(HidKeys.UP, "↑", "", KeyLayout.KEY, false, x + t, y, t, hh / 2, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"))
+                    out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + hh / 2, t, hh / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
+                    out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, hh, fnCode = HidKeys.END, fnLabel = "end"))
+                }
                 // 縦2段の ⏎ は、上の段の上側 35% をあけて始める（すぐ上の ⌫ と押し間違えないように）
                 d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.35f, w,
                     h * 0.65f + rowH[ri + 1],

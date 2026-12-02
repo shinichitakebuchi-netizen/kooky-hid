@@ -19,7 +19,7 @@ object KeyLayout {
     const val SYM = 5      // 記号（押した瞬間に1回打つ。sh=true なら ⇧ をつけて送る）
     const val LAYER = 6    // 「記号」の面に切り替える
     const val FN = 7       // fn（iPadには送らない。押している間の意味を変える）
-    const val ARROWPAD = 8 // 矢印パッド（タップで矢印、なぞると動かした分だけ矢印を送る。Z段から一番下まで）
+    const val ARROWPAD = 8 // 矢印キー（Z段から一番下まで、2段ぶんの大きさ）
 
     data class Def(
         val label: String,
