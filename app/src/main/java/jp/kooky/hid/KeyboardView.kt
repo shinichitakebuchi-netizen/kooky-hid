@@ -47,6 +47,7 @@ import kotlin.math.roundToInt
 /** 画面上のキー1つの場所（px、キーボードの左上が原点） */
 internal class KRect(
     val code: Int, val label: String, val shifted: String, val kind: Int,
+    val sh: Boolean,
     val x: Float, val y: Float, val w: Float, val h: Float,
     val zone: Boolean = false,   // なぞるとトラックパッドになる範囲（文字の3段）
 ) {
@@ -246,19 +247,20 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
     val pressed = remember { mutableStateListOf<Int>() }
     var padActive by remember { mutableStateOf(false) }
+    var symbols by remember { mutableStateOf(false) }   // 「記号」の面
     val stNow by rememberUpdatedState(st)
     val updateNow by rememberUpdatedState(update)
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp)) {
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
-        val rows = KeyLayout.rows(st.jis)
+        val rows = KeyLayout.rows(st.jis, symbols)
         val rowH: List<Float> = if (wide) {
             val ws = rows.indices.map { if (it == 0) 0.8f else 1f }
             ws.map { it / ws.sum() * H }
         } else rows.indices.map { (if (it == 0) 36f else 48f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
-        val rects = remember(st.jis, W, H, st.gapW, wide) { buildRects(rows, rowH, top0, W, st.gapW) }
+        val rects = remember(st.jis, symbols, W, H, wide) { buildRects(rows, rowH, top0, W, st.gapW) }
         val half = W / 2
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
         val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
@@ -267,6 +269,13 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
             when {
                 r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
                 r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
+                r.kind == KeyLayout.LAYER -> symbols = !symbols
+                r.kind == KeyLayout.SYM -> {
+                    if (!KeyCalib.running) {
+                        Keys.recordLabel(r.label)
+                        Keys.combo(if (r.sh) HidKeys.SHIFT else 0, r.code)
+                    }
+                }
                 KeyCalib.running -> KeyCalib.onKey(r.code, x, y, rects, dens, half, stNow, updateNow)
                 else -> Keys.down(r.code)
             }
@@ -381,10 +390,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val isDown = i in pressed
                 val modState = if (r.kind == KeyLayout.MOD) (Keys.mods[r.code] ?: Keys.OFF) else Keys.OFF
                 val on = isDown || modState != Keys.OFF
-                val label = if (shift && r.shifted.isNotEmpty()) r.shifted else r.label
+                val label = if (shift && r.kind == KeyLayout.KEY && r.shifted.isNotEmpty()) r.shifted else r.label
                 val base = when (r.kind) {
                     KeyLayout.MOD -> ui.area
                     KeyLayout.CLICK -> ui.accent.copy(alpha = 0.35f)
+                    KeyLayout.LAYER -> if (symbols) ui.accent.copy(alpha = 0.5f) else ui.area
                     else -> ui.raised
                 }
                 Box(
@@ -419,12 +429,12 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                 KeyLayout.GAP -> {}
                 KeyLayout.ARROWS -> {
                     val t = w / 3
-                    out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, x, y, t, h))
-                    out.add(KRect(HidKeys.UP, "↑", "", KeyLayout.KEY, x + t, y, t, h / 2))
-                    out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, x + t, y + h / 2, t, h / 2))
-                    out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, x + 2 * t, y, t, h))
+                    out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, false, x, y, t, h))
+                    out.add(KRect(HidKeys.UP, "↑", "", KeyLayout.KEY, false, x + t, y, t, h / 2))
+                    out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2))
+                    out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h))
                 }
-                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, x, y, w, h,
+                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
                     zone = ri in 2..4 && d.kind == KeyLayout.KEY))
             }
             x += w

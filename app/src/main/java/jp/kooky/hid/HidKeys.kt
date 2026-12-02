@@ -114,6 +114,12 @@ object Keys {
 
     fun clearTyped() { typed = "" }
 
+    /** 記号キーなど、ラベルをそのまま表示に足す */
+    fun recordLabel(s: String) {
+        if (mask() and (HidKeys.CMD or HidKeys.CTRL or HidKeys.ALT) != 0) return
+        typed = (typed + s).takeLast(200)
+    }
+
     fun mask(): Int = mods.entries.filter { it.value != OFF }.fold(0) { a, e -> a or e.key }
 
     fun tapMod(m: Int) {

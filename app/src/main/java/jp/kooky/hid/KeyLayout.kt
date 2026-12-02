@@ -1,18 +1,21 @@
 package jp.kooky.hid
 
 /**
- * 「キー」タブのキーボード配置（一般的なキーボードの並び）。
- * 設定の「iPad側のキーボード配列」に合わせて US配列 / JIS配列 を切り替える。
- * 各段の幅の合計は 14.5 にそろえる。Enter は大きめ（2.5）。
+ * 「キー」タブのキーボード配置。
+ * スマホを横向きにして両手で包むように持ち、親指で打つことを前提にしている。
+ *  ・文字の段には英字だけを置き、記号（; ' , . / など）は「記号」キーで切り替える別の面へ
+ *  ・よく使う ⌫ と ⏎ は右の親指が届く端に大きく、⇧ は左右の端に
+ *  ・、と 。は一番下の段（右の親指の近く）
+ * 各段の幅の合計は 12 にそろえる。
  */
 object KeyLayout {
     const val KEY = 0
     const val MOD = 1      // 修飾キー（タップで 1回だけ→固定→解除）
     const val ARROWS = 2   // 矢印の逆T字
-    const val GAP = 3      // 真ん中のすき間
+    const val GAP = 3      // すき間（今は使っていない）
     const val CLICK = 4    // 一番下の段の真ん中：クリック（モキボの赤いボタンと同じ考え方）
-
-    private const val GAP_W = 1.2f
+    const val SYM = 5      // 記号（押した瞬間に1回打つ。sh=true なら ⇧ をつけて送る）
+    const val LAYER = 6    // 「記号」の面に切り替える
 
     data class Def(
         val label: String,
@@ -20,67 +23,94 @@ object KeyLayout {
         val w: Float = 1f,
         val shifted: String = "",
         val kind: Int = KEY,
+        val sh: Boolean = false,
     )
 
     private fun k(label: String, code: Int, shifted: String = "", w: Float = 1f) = Def(label, code, w, shifted)
     private fun letters(s: String) = s.map { Def(it.toString(), HidKeys.letter(it), 1f, it.uppercaseChar().toString()) }
     private fun mod(label: String, bit: Int, w: Float) = Def(label, bit, w, kind = MOD)
-    private val gap = Def("", 0, GAP_W, kind = GAP)
+    private fun sy(label: String, code: Int, sh: Boolean = false, w: Float = 1f) = Def(label, code, w, kind = SYM, sh = sh)
 
-    // 上の段（よく使う操作キー）
+    private const val U = 4f / 3f
+
+    // 上の段（よく使う操作キー。親指から遠いので、たまに使うものだけ）
     private val util = listOf(
-        k("esc", HidKeys.ESC, w = 1.5f), k("F2", HidKeys.F2, w = 1.5f),
-        k("home", HidKeys.HOME, w = 2.15f), k("end", HidKeys.END, w = 2.15f),
-        k("pg↑", HidKeys.PAGE_UP, w = 1.8f), k("pg↓", HidKeys.PAGE_DOWN, w = 1.8f),
-        k("del", HidKeys.DELETE, w = 1.8f), k("tab", HidKeys.TAB, w = 1.8f),
+        k("esc", HidKeys.ESC, w = U), k("tab", HidKeys.TAB, w = U), mod("opt", HidKeys.ALT, U),
+        k("F2", HidKeys.F2, w = U), k("home", HidKeys.HOME, w = U), k("end", HidKeys.END, w = U),
+        k("pg↑", HidKeys.PAGE_UP, w = U), k("pg↓", HidKeys.PAGE_DOWN, w = U), k("del", HidKeys.DELETE, w = U),
     )
 
-    // 一番下の段（Macと同じ並び。スペースは左右に1つずつ）
+    // 一番下の段：スペースは左右の親指に1つずつ、真ん中の●はクリック
     private val bottom = listOf(
-        mod("ctrl", HidKeys.CTRL, 1.1f), mod("opt", HidKeys.ALT, 1.1f), mod("⌘", HidKeys.CMD, 1.3f),
-        k("英数", HidKeys.EISU, w = 1.2f), k("space", HidKeys.SPACE, w = 1.3f),
-        Def("●", 0, 1.1f, kind = CLICK),
-        k("space", HidKeys.SPACE, w = 1.3f), k("かな", HidKeys.KANA, w = 1.2f),
-        mod("⌘", HidKeys.CMD, 1.3f),
-        Def("", 0, 3.6f, kind = ARROWS),
+        mod("ctrl", HidKeys.CTRL, 0.9f), mod("⌘", HidKeys.CMD, 1f), k("英数", HidKeys.EISU, w = 1f),
+        k("space", HidKeys.SPACE, w = 1.8f), Def("●", 0, 0.9f, kind = CLICK), k("space", HidKeys.SPACE, w = 1.8f),
+        k("かな", HidKeys.KANA, w = 1f), k("、", HidKeys.COMMA, w = 0.8f), k("。", HidKeys.PERIOD, w = 0.8f),
+        Def("", 0, 2f, kind = ARROWS),
     )
 
-    private val us: List<List<Def>> = listOf(
-        util,
+    private fun lettersRows(): List<List<Def>> = listOf(
+        letters("qwertyuiop") + k("⌫", HidKeys.BACKSPACE, w = 2f),
+        listOf(Def("記号", 0, 1f, kind = LAYER)) + letters("asdfghjkl") + k("⏎", HidKeys.ENTER, w = 2f),
+        listOf(mod("⇧", HidKeys.SHIFT, 2.5f)) + letters("zxcvbnm") + mod("⇧", HidKeys.SHIFT, 2.5f),
+    )
+
+    // ── US配列 ──
+    private val usNumbers = listOf(
+        k("1", 0x1E, "!"), k("2", 0x1F, "@"), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
+        k("6", 0x23, "^"), k("7", 0x24, "&"), k("8", 0x25, "*"), k("9", 0x26, "("), k("0", 0x27, ")"),
+        k("-", HidKeys.MINUS, "_", w = 2f),
+    )
+    private val usSym = listOf(
         listOf(
-            k("`", 0x35, "~"), k("1", 0x1E, "!"), k("2", 0x1F, "@"), k("3", 0x20, "#"), k("4", 0x21, "$"),
-            k("5", 0x22, "%"), k("6", 0x23, "^"),
-            k("7", 0x24, "&"), k("8", 0x25, "*"), k("9", 0x26, "("),
-            k("0", 0x27, ")"), k("-", 0x2D, "_"), k("=", 0x2E, "+"), k("⌫", HidKeys.BACKSPACE, w = 1.5f),
+            sy("!", 0x1E, true), sy("@", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
+            sy("^", 0x23, true), sy("&", 0x24, true), sy("*", 0x25, true), sy("(", 0x26, true), sy(")", 0x27, true),
+            sy("-", 0x2D), sy("=", 0x2E),
         ),
-        listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwertyuiop") +
-            listOf(k("[", 0x2F, "{"), k("]", 0x30, "}"), k("\\", 0x31, "|")),
-        listOf(k("caps", 0x39)) + letters("asdfghjkl") +
-            listOf(k(";", 0x33, ":"), k("'", 0x34, "\""), k("⏎", HidKeys.ENTER, w = 2.5f)),
-        listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
-            listOf(k(",", 0x36, "<"), k(".", 0x37, ">"), k("/", 0x38, "?"), mod("⇧", HidKeys.SHIFT, 2.25f)),
-        bottom,
-    )
-
-    // JIS配列（Enterは1つだけ）
-    private val jis: List<List<Def>> = listOf(
-        util,
         listOf(
-            k("1", 0x1E, "!"), k("2", 0x1F, "\""), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
-            k("6", 0x23, "&"),
-            k("7", 0x24, "'"), k("8", 0x25, "("), k("9", 0x26, ")"), k("0", 0x27),
-            k("-", 0x2D, "="), k("^", 0x2E, "~"), k("¥", 0x89, "|"), k("⌫", HidKeys.BACKSPACE, w = 1.5f),
+            sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
+            sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
+            k("⌫", HidKeys.BACKSPACE, w = 2f),
         ),
-        listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwertyuiop") +
-            listOf(k("@", 0x2F, "`"), k("[", 0x30, "{"), k("]", 0x32, "}")),
-        listOf(k("caps", 0x39)) + letters("asdfghjkl") +
-            listOf(k(";", 0x33, "+"), k(":", 0x34, "*"), k("⏎", HidKeys.ENTER, w = 2.5f)),
-        listOf(mod("⇧", HidKeys.SHIFT, 2f)) + letters("zxcvbnm") +
-            listOf(k(",", 0x36, "<"), k(".", 0x37, ">"), k("/", 0x38, "?"), k("\\", 0x87, "_"), mod("⇧", HidKeys.SHIFT, 1.5f)),
-        bottom,
+        listOf(
+            Def("ABC", 0, 1f, kind = LAYER),
+            sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
+            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true),
+            k("⏎", HidKeys.ENTER, w = 3f),
+        ),
     )
 
-    fun rows(jisLayout: Boolean): List<List<Def>> = if (jisLayout) jis else us
+    // ── JIS配列 ──
+    private val jisNumbers = listOf(
+        k("1", 0x1E, "!"), k("2", 0x1F, "\""), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
+        k("6", 0x23, "&"), k("7", 0x24, "'"), k("8", 0x25, "("), k("9", 0x26, ")"), k("0", 0x27),
+        k("-", HidKeys.MINUS, "=", w = 2f),
+    )
+    private val jisSym = listOf(
+        listOf(
+            sy("!", 0x1E, true), sy("\"", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
+            sy("&", 0x23, true), sy("'", 0x24, true), sy("(", 0x25, true), sy(")", 0x26, true),
+            sy("=", 0x2D, true), sy("~", 0x2E, true), sy("|", 0x89, true),
+        ),
+        listOf(
+            sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
+            sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
+            k("⌫", HidKeys.BACKSPACE, w = 2f),
+        ),
+        listOf(
+            Def("ABC", 0, 1f, kind = LAYER),
+            sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
+            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true),
+            k("⏎", HidKeys.ENTER, w = 3f),
+        ),
+    )
+
+    /** 6段：操作キー・数字（記号）・Q段・A段・Z段・一番下 */
+    fun rows(jisLayout: Boolean, symbols: Boolean = false): List<List<Def>> {
+        val letterRows = lettersRows()
+        val mid = if (symbols) (if (jisLayout) jisSym else usSym) + listOf(letterRows[2])
+        else listOf(if (jisLayout) jisNumbers else usNumbers) + letterRows
+        return listOf(util) + mid + listOf(bottom)
+    }
 
     // 打った文字の表示用：キー番号 → (ふつう, ⇧のとき)
     private fun charMap(rows: List<List<Def>>): Map<Int, Pair<String, String>> {
@@ -93,8 +123,8 @@ object KeyLayout {
         return m
     }
 
-    private val usChars by lazy { charMap(us) }
-    private val jisChars by lazy { charMap(jis) }
+    private val usChars by lazy { charMap(rows(false)) }
+    private val jisChars by lazy { charMap(rows(true)) }
 
     /** 画面に出す文字。表示しないキー（矢印など）は null */
     fun charFor(code: Int, shift: Boolean, jisLayout: Boolean): String? {
