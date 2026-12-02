@@ -494,7 +494,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     Modifier
                         .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                         .size((r.w / dens).dp, (r.h / dens).dp)
-                        .padding(2.dp)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)   // キーの左右のすき間を広めに
                         .clip(RoundedCornerShape(6.dp))
                         .background(if (on) ui.accent else base)
                         .then(if (modState == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(6.dp)) else Modifier),

@@ -84,8 +84,9 @@ object KeyLayout {
     private fun lettersRows(): List<List<Def>> = listOf(
         listOf(tab, gapOf(0.5f)) + letters("qwertyuiop") + bigEnter,
         listOf(Def("記号", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + letters("asdfghjkl") + underEnter,
-        listOf(mod("⇧", HidKeys.SHIFT, 2.25f), gapOf(0.75f)) + letters("zxcvbnm") +
-            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD)) + underEnterRow,
+        // Z は A より 0.5 右から（ふつうのキーボードと同じずれ）。そのぶん 、。 を少し細く
+        listOf(mod("⇧", HidKeys.SHIFT, 2.25f), gapOf(1.25f)) + letters("zxcvbnm") +
+            listOf(k("、", HidKeys.COMMA, w = 0.75f), k("。", HidKeys.PERIOD, w = 0.75f)) + underEnterRow,
     )
 
     // ── US配列 ──
