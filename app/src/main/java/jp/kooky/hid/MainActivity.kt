@@ -563,7 +563,6 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
         Btn(ui, "精度テストをはじめる", Modifier.fillMaxWidth(), startTest)
         Spacer(Modifier.height(8.dp))
         Btn(ui, "調整値を初期に戻す", Modifier.fillMaxWidth()) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
-        SliderRow(ui, "真ん中のすき間", st.gapW, 0.6f..3f) { update(st.copy(gapW = it)) }
         ToggleRow(ui, "フュージョン（文字の3段をなぞるとトラックパッド）", st.fusion) { update(st.copy(fusion = it)) }
         Note(ui, "モキボのFusion Keyboardを参考にした操作です。タップでキー、なぞるとポインタ、2本指でなぞるとスクロール。真ん中の●はクリックです。")
 

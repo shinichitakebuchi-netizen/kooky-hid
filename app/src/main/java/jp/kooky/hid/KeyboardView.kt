@@ -407,7 +407,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
-    fun wOf(d: KeyLayout.Def) = if (d.kind == KeyLayout.GAP || d.kind == KeyLayout.CLICK) gapW else d.w
+    fun wOf(d: KeyLayout.Def) = if (d.kind == KeyLayout.GAP) gapW else d.w
     rows.forEachIndexed { ri, row ->
         val h = rowH[ri]
         val sum = row.sumOf { wOf(it).toDouble() }.toFloat()

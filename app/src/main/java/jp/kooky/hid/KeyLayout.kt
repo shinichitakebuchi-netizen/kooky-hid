@@ -1,9 +1,9 @@
 package jp.kooky.hid
 
 /**
- * 「キー」タブのキーボード配置（一般的なキーボードの並びを、真ん中で左右に分けた形）。
+ * 「キー」タブのキーボード配置（一般的なキーボードの並び）。
  * 設定の「iPad側のキーボード配列」に合わせて US配列 / JIS配列 を切り替える。
- * 各段の幅の合計は 14.5（キー）＋ 1.2（真ん中のすき間）にそろえる。
+ * 各段の幅の合計は 14.5 にそろえる。Enter は大きめ（2.5）。
  */
 object KeyLayout {
     const val KEY = 0
@@ -31,7 +31,6 @@ object KeyLayout {
     private val util = listOf(
         k("esc", HidKeys.ESC, w = 1.5f), k("F2", HidKeys.F2, w = 1.5f),
         k("home", HidKeys.HOME, w = 2.15f), k("end", HidKeys.END, w = 2.15f),
-        gap,
         k("pg↑", HidKeys.PAGE_UP, w = 1.8f), k("pg↓", HidKeys.PAGE_DOWN, w = 1.8f),
         k("del", HidKeys.DELETE, w = 1.8f), k("tab", HidKeys.TAB, w = 1.8f),
     )
@@ -40,9 +39,9 @@ object KeyLayout {
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1.1f), mod("opt", HidKeys.ALT, 1.1f), mod("⌘", HidKeys.CMD, 1.3f),
         k("英数", HidKeys.EISU, w = 1.2f), k("space", HidKeys.SPACE, w = 1.3f),
-        Def("●", 0, GAP_W, kind = CLICK),
+        Def("●", 0, 1.1f, kind = CLICK),
         k("space", HidKeys.SPACE, w = 1.3f), k("かな", HidKeys.KANA, w = 1.2f),
-        mod("⌘", HidKeys.CMD, 1.3f), mod("opt", HidKeys.ALT, 1.1f),
+        mod("⌘", HidKeys.CMD, 1.3f),
         Def("", 0, 3.6f, kind = ARROWS),
     )
 
@@ -51,15 +50,14 @@ object KeyLayout {
         listOf(
             k("`", 0x35, "~"), k("1", 0x1E, "!"), k("2", 0x1F, "@"), k("3", 0x20, "#"), k("4", 0x21, "$"),
             k("5", 0x22, "%"), k("6", 0x23, "^"),
-            gap,
             k("7", 0x24, "&"), k("8", 0x25, "*"), k("9", 0x26, "("),
             k("0", 0x27, ")"), k("-", 0x2D, "_"), k("=", 0x2E, "+"), k("⌫", HidKeys.BACKSPACE, w = 1.5f),
         ),
-        listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + gap + letters("yuiop") +
+        listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwertyuiop") +
             listOf(k("[", 0x2F, "{"), k("]", 0x30, "}"), k("\\", 0x31, "|")),
-        listOf(k("caps", 0x39, w = 1.75f)) + letters("asdfg") + gap + letters("hjkl") +
-            listOf(k(";", 0x33, ":"), k("'", 0x34, "\""), k("⏎", HidKeys.ENTER, w = 1.75f)),
-        listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + gap + letters("nm") +
+        listOf(k("caps", 0x39)) + letters("asdfghjkl") +
+            listOf(k(";", 0x33, ":"), k("'", 0x34, "\""), k("⏎", HidKeys.ENTER, w = 2.5f)),
+        listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
             listOf(k(",", 0x36, "<"), k(".", 0x37, ">"), k("/", 0x38, "?"), mod("⇧", HidKeys.SHIFT, 2.25f)),
         bottom,
     )
@@ -70,15 +68,14 @@ object KeyLayout {
         listOf(
             k("1", 0x1E, "!"), k("2", 0x1F, "\""), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
             k("6", 0x23, "&"),
-            gap,
             k("7", 0x24, "'"), k("8", 0x25, "("), k("9", 0x26, ")"), k("0", 0x27),
             k("-", 0x2D, "="), k("^", 0x2E, "~"), k("¥", 0x89, "|"), k("⌫", HidKeys.BACKSPACE, w = 1.5f),
         ),
-        listOf(k("tab", HidKeys.TAB, w = 2f)) + letters("qwert") + gap + letters("yuiop") +
-            listOf(k("@", 0x2F, "`"), k("[", 0x30, "{", w = 1.5f)),
-        listOf(k("caps", 0x39)) + letters("asdfg") + gap + letters("hjkl") +
-            listOf(k(";", 0x33, "+"), k(":", 0x34, "*"), k("]", 0x32, "}"), k("⏎", HidKeys.ENTER, w = 1.5f)),
-        listOf(mod("⇧", HidKeys.SHIFT, 2f)) + letters("zxcvb") + gap + letters("nm") +
+        listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwertyuiop") +
+            listOf(k("@", 0x2F, "`"), k("[", 0x30, "{"), k("]", 0x32, "}")),
+        listOf(k("caps", 0x39)) + letters("asdfghjkl") +
+            listOf(k(";", 0x33, "+"), k(":", 0x34, "*"), k("⏎", HidKeys.ENTER, w = 2.5f)),
+        listOf(mod("⇧", HidKeys.SHIFT, 2f)) + letters("zxcvbnm") +
             listOf(k(",", 0x36, "<"), k(".", 0x37, ">"), k("/", 0x38, "?"), k("\\", 0x87, "_"), mod("⇧", HidKeys.SHIFT, 1.5f)),
         bottom,
     )
