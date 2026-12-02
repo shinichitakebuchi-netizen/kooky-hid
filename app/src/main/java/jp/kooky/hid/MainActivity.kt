@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -171,21 +174,23 @@ private fun App(
     var showSettings by remember { mutableStateOf(false) }
     var showDevices by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
+    // 横向き：上の帯にタブを入れて、各画面を横に並べる
+    val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     BackHandler(showSettings || showDevices) { showSettings = false; showDevices = false }
 
     Box(Modifier.fillMaxSize().background(ui.bg).systemBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(ui, onStatus = { showDevices = true }, onSettings = { showSettings = true })
+            TopBar(ui, wide, tab, { tab = it }, onStatus = { showDevices = true }, onSettings = { showSettings = true })
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
-            ModRow(ui)
-            Tabs(ui, tab) { tab = it }
+            ModRow(ui, wide)
+            if (!wide) Tabs(ui, tab) { tab = it }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
-                    0 -> PadTab(ui, st)
-                    1 -> KeysTab(ui)
+                    0 -> PadTab(ui, st, wide)
+                    1 -> KeysTab(ui, wide)
                     else -> TextTab(ui, st)
                 }
             }
@@ -196,9 +201,9 @@ private fun App(
 }
 
 @Composable
-private fun TopBar(ui: Ui, onStatus: () -> Unit, onSettings: () -> Unit) {
+private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStatus: () -> Unit, onSettings: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (wide) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T("鍵", ui.style(24, ui.accent))
@@ -213,6 +218,7 @@ private fun TopBar(ui: Ui, onStatus: () -> Unit, onSettings: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             T(if (connected) "${Hid.hostName} に接続中" else "未接続", ui.style(14, if (connected) ui.text else ui.sub))
         }
+        if (wide) Box(Modifier.width(300.dp)) { Tabs(ui, tab, onTab) }
         T("設定", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(8.dp))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))
@@ -256,14 +262,14 @@ private fun Btn(ui: Ui, label: String, modifier: Modifier = Modifier, onClick: (
 
 // ── 修飾キー ──
 @Composable
-private fun ModRow(ui: Ui) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+private fun ModRow(ui: Ui, wide: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = if (wide) 2.dp else 6.dp)) {
         listOf(
             HidKeys.CMD to "⌘ cmd", HidKeys.CTRL to "⌃ ctrl", HidKeys.ALT to "⌥ opt", HidKeys.SHIFT to "⇧ shift",
         ).forEach { (m, label) ->
             val s = Keys.mods[m] ?: Keys.OFF
             Box(
-                Modifier.weight(1f).height(46.dp).padding(3.dp).clip(RoundedCornerShape(8.dp))
+                Modifier.weight(1f).height(if (wide) 38.dp else 46.dp).padding(3.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (s == Keys.OFF) ui.raised else ui.accent)
                     .then(if (s == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(8.dp)) else Modifier)
                     .clickable { ui.buzz(); Keys.tapMod(m) },
@@ -297,9 +303,10 @@ private fun Tabs(ui: Ui, tab: Int, onTab: (Int) -> Unit) {
 /** 押している間ずっと「押しっぱなし」を送るキー（長押しの連打はiPad側がやる） */
 @Composable
 private fun RowScope.Key(
-    ui: Ui, label: String, code: Int, weight: Float = 1f, height: Int = 48, size: Int = 16,
+    ui: Ui, label: String, code: Int, weight: Float = 1f, height: Int = 48, size: Int = 16, fill: Boolean = false,
 ) {
-    HoldBox(ui, label, Modifier.weight(weight).height(height.dp), size, onDown = { Keys.down(code) }, onUp = { Keys.up(code) })
+    val m = if (fill) Modifier.weight(weight).fillMaxHeight() else Modifier.weight(weight).height(height.dp)
+    HoldBox(ui, label, m, size, onDown = { Keys.down(code) }, onUp = { Keys.up(code) })
 }
 
 @Composable
@@ -327,29 +334,56 @@ private fun HoldBox(
 
 // ── 操作タブ：トラックパッド＋矢印など ──
 @Composable
-private fun PadTab(ui: Ui, st: Settings) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
-        Trackpad(ui, st, Modifier.weight(1f).fillMaxWidth().padding(3.dp))
-        Row(Modifier.fillMaxWidth()) {
-            HoldBox(ui, "クリック", Modifier.weight(2f).height(44.dp), 14, { Keys.buttonDown(1) }, { Keys.buttonUp(1) })
-            HoldBox(ui, "右クリック", Modifier.weight(1f).height(44.dp), 14, { Keys.buttonDown(2) }, { Keys.buttonUp(2) })
+private fun PadTab(ui: Ui, st: Settings, wide: Boolean) {
+    if (wide) {
+        // 横向き：左にトラックパッド、右にショートカットと矢印
+        Row(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Trackpad(ui, st, Modifier.weight(1f).fillMaxWidth().padding(3.dp))
+                ClickRow(ui, 38)
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                ShortcutRow(ui)
+                NavRows(ui, fill = true, rowModifier = { Modifier.fillMaxWidth().weight(1f) })
+            }
         }
-        ShortcutRow(ui)
-        Row(Modifier.fillMaxWidth()) {
-            Key(ui, "esc", HidKeys.ESC, size = 14)
-            Key(ui, "tab", HidKeys.TAB, size = 14)
-            Key(ui, "↑", HidKeys.UP, size = 20)
-            Key(ui, "del", HidKeys.DELETE, size = 14)
-            Key(ui, "⌫", HidKeys.BACKSPACE, size = 18)
+    } else {
+        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+            Trackpad(ui, st, Modifier.weight(1f).fillMaxWidth().padding(3.dp))
+            ClickRow(ui, 44)
+            ShortcutRow(ui)
+            NavRows(ui, fill = false, rowModifier = { Modifier.fillMaxWidth() })
+            Spacer(Modifier.height(4.dp))
         }
-        Row(Modifier.fillMaxWidth()) {
-            Key(ui, "F2", HidKeys.F2, size = 14)
-            Key(ui, "←", HidKeys.LEFT, size = 20)
-            Key(ui, "↓", HidKeys.DOWN, size = 20)
-            Key(ui, "→", HidKeys.RIGHT, size = 20)
-            Key(ui, "⏎", HidKeys.ENTER, size = 18)
-        }
-        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun ClickRow(ui: Ui, h: Int) {
+    Row(Modifier.fillMaxWidth()) {
+        HoldBox(ui, "クリック", Modifier.weight(2f).height(h.dp), 14, { Keys.buttonDown(1) }, { Keys.buttonUp(1) })
+        HoldBox(ui, "右クリック", Modifier.weight(1f).height(h.dp), 14, { Keys.buttonDown(2) }, { Keys.buttonUp(2) })
+    }
+}
+
+/** 矢印などの2段。rowModifier は Column の中で呼ぶ（weight を使えるように） */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.NavRows(
+    ui: Ui, fill: Boolean, rowModifier: androidx.compose.foundation.layout.ColumnScope.() -> Modifier,
+) {
+    Row(rowModifier()) {
+        Key(ui, "esc", HidKeys.ESC, size = 14, fill = fill)
+        Key(ui, "tab", HidKeys.TAB, size = 14, fill = fill)
+        Key(ui, "↑", HidKeys.UP, size = 20, fill = fill)
+        Key(ui, "del", HidKeys.DELETE, size = 14, fill = fill)
+        Key(ui, "⌫", HidKeys.BACKSPACE, size = 18, fill = fill)
+    }
+    Row(rowModifier()) {
+        Key(ui, "F2", HidKeys.F2, size = 14, fill = fill)
+        Key(ui, "←", HidKeys.LEFT, size = 20, fill = fill)
+        Key(ui, "↓", HidKeys.DOWN, size = 20, fill = fill)
+        Key(ui, "→", HidKeys.RIGHT, size = 20, fill = fill)
+        Key(ui, "⏎", HidKeys.ENTER, size = 18, fill = fill)
     }
 }
 
@@ -442,43 +476,51 @@ private fun Trackpad(ui: Ui, st: Settings, modifier: Modifier) {
 
 // ── キータブ：キーボード ──
 @Composable
-private fun KeysTab(ui: Ui) {
+private fun KeysTab(ui: Ui, wide: Boolean) {
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
     fun lab(c: Char) = if (shift) c.uppercaseChar().toString() else c.toString()
+    val f = wide   // 横向きは、残りの高さを6段で分ける
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 6.dp),
+        Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = if (wide) 2.dp else 6.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Key(ui, "home", HidKeys.HOME, size = 12, height = 40)
-            Key(ui, "end", HidKeys.END, size = 12, height = 40)
-            Key(ui, "pg↑", HidKeys.PAGE_UP, size = 12, height = 40)
-            Key(ui, "pg↓", HidKeys.PAGE_DOWN, size = 12, height = 40)
-            Key(ui, "esc", HidKeys.ESC, size = 12, height = 40)
-            Key(ui, "tab", HidKeys.TAB, size = 12, height = 40)
+        val rm = if (wide) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth()
+        Row(rm) {
+            Key(ui, "home", HidKeys.HOME, size = 12, height = 40, fill = f)
+            Key(ui, "end", HidKeys.END, size = 12, height = 40, fill = f)
+            Key(ui, "pg↑", HidKeys.PAGE_UP, size = 12, height = 40, fill = f)
+            Key(ui, "pg↓", HidKeys.PAGE_DOWN, size = 12, height = 40, fill = f)
+            Key(ui, "esc", HidKeys.ESC, size = 12, height = 40, fill = f)
+            Key(ui, "tab", HidKeys.TAB, size = 12, height = 40, fill = f)
+            if (wide) {
+                Key(ui, "←", HidKeys.LEFT, size = 16, fill = f)
+                Key(ui, "↑", HidKeys.UP, size = 16, fill = f)
+                Key(ui, "↓", HidKeys.DOWN, size = 16, fill = f)
+                Key(ui, "→", HidKeys.RIGHT, size = 16, fill = f)
+            }
         }
-        Row(Modifier.fillMaxWidth()) { "1234567890".forEach { Key(ui, it.toString(), HidKeys.digit(it), height = 46) } }
-        Row(Modifier.fillMaxWidth()) { "qwertyuiop".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50) } }
-        Row(Modifier.fillMaxWidth()) {
+        Row(rm) { "1234567890".forEach { Key(ui, it.toString(), HidKeys.digit(it), height = 46, fill = f) } }
+        Row(rm) { "qwertyuiop".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) } }
+        Row(rm) {
             Spacer(Modifier.weight(0.5f))
-            "asdfghjkl".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50) }
+            "asdfghjkl".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) }
             Spacer(Modifier.weight(0.5f))
         }
-        Row(Modifier.fillMaxWidth()) {
-            "zxcvbnm".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50) }
-            Key(ui, "-", HidKeys.MINUS, height = 50)
-            Key(ui, ",", HidKeys.COMMA, height = 50)
-            Key(ui, ".", HidKeys.PERIOD, height = 50)
+        Row(rm) {
+            "zxcvbnm".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) }
+            Key(ui, "-", HidKeys.MINUS, height = 50, fill = f)
+            Key(ui, ",", HidKeys.COMMA, height = 50, fill = f)
+            Key(ui, ".", HidKeys.PERIOD, height = 50, fill = f)
         }
-        Row(Modifier.fillMaxWidth()) {
-            Key(ui, "英数", HidKeys.EISU, 1.2f, 50, 13)
-            Key(ui, "かな", HidKeys.KANA, 1.2f, 50, 13)
-            Key(ui, "space", HidKeys.SPACE, 3.5f, 50, 13)
-            Key(ui, "/", HidKeys.SLASH, 1f, 50)
-            Key(ui, "⌫", HidKeys.BACKSPACE, 1.2f, 50, 18)
-            Key(ui, "⏎", HidKeys.ENTER, 1.4f, 50, 18)
+        Row(rm) {
+            Key(ui, "英数", HidKeys.EISU, 1.2f, 50, 13, f)
+            Key(ui, "かな", HidKeys.KANA, 1.2f, 50, 13, f)
+            Key(ui, "space", HidKeys.SPACE, 3.5f, 50, 13, f)
+            Key(ui, "/", HidKeys.SLASH, 1f, 50, fill = f)
+            Key(ui, "⌫", HidKeys.BACKSPACE, 1.2f, 50, 18, f)
+            Key(ui, "⏎", HidKeys.ENTER, 1.4f, 50, 18, f)
         }
-        Spacer(Modifier.height(4.dp))
+        if (!wide) Spacer(Modifier.height(4.dp))
     }
 }
 
