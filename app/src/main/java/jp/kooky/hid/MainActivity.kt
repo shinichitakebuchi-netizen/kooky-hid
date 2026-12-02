@@ -195,7 +195,8 @@ private fun App(
 
     var showSettings by remember { mutableStateOf(false) }
     var showDevices by remember { mutableStateOf(false) }
-    var tab by remember { mutableIntStateOf(0) }
+    // 「操作」タブはなくして、キーボードだけにした（タブの値は 1＝キー で固定）
+    var tab by remember { mutableIntStateOf(1) }
     // 横向き：上の帯にタブを入れて、各画面を横に並べる
     val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Keys.jis = st.jis
@@ -209,8 +210,6 @@ private fun App(
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
-            if (tab != 1) ModRow(ui, wide)   // キータブは、キーボードの中に修飾キーがある
-            if (!wide) Tabs(ui, tab) { tab = it }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     0 -> PadTab(ui, st, wide)
@@ -272,7 +271,6 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
                 T("未接続", ui.style(14, ui.sub))
             }
         }
-        if (wide) Box(Modifier.padding(start = 8.dp).width(220.dp)) { Tabs(ui, tab, onTab) }
         // 縦横の切り替え（押すと、今と反対の向きになる）
         T(if (wide) "⟲ 縦" else "⟳ 横", ui.style(15, ui.accent),
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.buzz(); onRotate() }.padding(8.dp))
