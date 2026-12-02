@@ -50,11 +50,13 @@ object KeyLayout {
     private val bigEnter = Def("⏎", HidKeys.ENTER, R, tall = true)
     private val underEnter = gapOf(R)   // ⏎ が下にのびてくる場所
 
-    // L の右（⏎ の左）のすき間に置くクリック
-    private val click = Def("●", 0, 1.25f, kind = CLICK)
+    // ⏎ の下：クリック（左側2つ分）と ↑（→ の真上）
+    private val underEnterRow = listOf(
+        Def("●", 0, AW * 2, kind = CLICK),
+        Def("↑", HidKeys.UP, AW, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"),
+    )
 
-    // 矢印（ふつうの逆T字。fn で home / pg↑ / pg↓ / end）
-    private val upArrow = listOf(gapOf(AW), Def("↑", HidKeys.UP, AW, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"), gapOf(AW))
+    // 矢印（fn で home / pg↓ / end）
     private val lowArrows = listOf(
         Def("←", HidKeys.LEFT, AW, fnCode = HidKeys.HOME, fnLabel = "home"),
         Def("↓", HidKeys.DOWN, AW, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"),
@@ -64,8 +66,7 @@ object KeyLayout {
     // 一番下の段：スペースは左右の親指に1つずつ
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1.1f),
-        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.85f),
-        k("space", HidKeys.SPACE, w = 2.85f), k("かな", HidKeys.KANA, w = 1.1f),
+        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 5.7f), k("かな", HidKeys.KANA, w = 1.1f),
         Def("fn", 0, 1f, kind = FN),
     ) + lowArrows
 
@@ -82,9 +83,9 @@ object KeyLayout {
 
     private fun lettersRows(): List<List<Def>> = listOf(
         listOf(tab) + letters("qwertyuiop") + gapOf(0.5f) + bigEnter,
-        listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfghjkl") + click + underEnter,
+        listOf(Def("記号", 0, 2.25f, kind = LAYER)) + letters("asdfghjkl") + gapOf(0.75f) + underEnter,
         listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
-            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(0.75f)) + upArrow,
+            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(0.75f)) + underEnterRow,
     )
 
     // ── US配列 ──
@@ -99,10 +100,10 @@ object KeyLayout {
             sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
             sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
         ) + gapOf(0.5f) + bigEnter,
-        listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
+        listOf(Def("ABC", 0, 2.25f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
-        ) + click + underEnter,
+        ) + gapOf(0.75f) + underEnter,
     )
 
     // ── JIS配列 ──
@@ -117,10 +118,10 @@ object KeyLayout {
             sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
             sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
         ) + gapOf(0.5f) + bigEnter,
-        listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
+        listOf(Def("ABC", 0, 2.25f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
-        ) + click + underEnter,
+        ) + gapOf(0.75f) + underEnter,
     )
 
     /** 5段：数字（記号）・Q段・A段・Z段・一番下 */
