@@ -549,13 +549,13 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     r.code !in setOf(HidKeys.BACKSPACE, HidKeys.ENTER, HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
                 val c = ui.c
                 val bgCol = when {
-                    r.kind == KeyLayout.CLICK -> if (isDown) c.orange.copy(alpha = 0.7f) else c.orange
+                    r.kind == KeyLayout.CLICK -> if (isDown) c.keyL else c.keyF   // クリックは機能キーと同じ灰色に青い●
                     modState != Keys.OFF -> c.keyL                // ⇧ などがオンのときは白いキー（iOS と同じ）
                     isLetterKey -> if (isDown) c.keyPressed else c.keyL
                     else -> if (isDown) c.keyL else c.keyF
                 }
                 val fgCol = when {
-                    r.kind == KeyLayout.CLICK -> Color.White
+                    r.kind == KeyLayout.CLICK -> c.tint
                     modState != Keys.OFF -> c.tint
                     else -> c.keyText
                 }

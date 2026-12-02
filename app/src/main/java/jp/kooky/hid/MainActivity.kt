@@ -108,8 +108,8 @@ class MainActivity : ComponentActivity() {
                 val want = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 if (requestedOrientation != want) requestedOrientation = want
                 val c = WindowCompat.getInsetsController(window, window.decorView)
-                c.isAppearanceLightStatusBars = false     // 上はネイビーの帯なので白いアイコン
-                c.isAppearanceLightNavigationBars = false
+                c.isAppearanceLightStatusBars = light
+                c.isAppearanceLightNavigationBars = light
             }
             App(
                 st = st, update = update, p = p, font = FontFamily.Default,
@@ -239,7 +239,7 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
         if (connected) {
             // 接続中：緑の点（タップで接続先）
             Box(
-                Modifier.size(32.dp).clip(CircleShape).background(ui.c.navFill).clickable { onStatus() },
+                Modifier.size(32.dp).clip(CircleShape).clickable { onStatus() },
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(9.dp).clip(CircleShape).background(ui.c.green)) }
             Spacer(Modifier.width(8.dp))
@@ -249,8 +249,8 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
             }
             val typed = Keys.typed
             if (showTyped) Row(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(ui.c.navFill)
-                    .padding(horizontal = 12.dp),
+                Modifier.weight(1f).height(34.dp).shadow(1.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp))
+                    .background(ui.c.navFill).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (typed.isEmpty()) {
@@ -260,10 +260,10 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                     val shown = if (Keys.kana) Romaji.toKana(typed) else typed
                     T(shown.takeLast(if (wide) 50 else 20) + "▏", ui.style(16, ui.c.onNav), Modifier.weight(1f))
                     Box(
-                        Modifier.size(20.dp).clip(CircleShape).background(ui.c.onNav.copy(alpha = 0.35f))
+                        Modifier.size(20.dp).clip(CircleShape).background(ui.c.ink4)
                             .clickable { Keys.clearTyped() },
                         contentAlignment = Alignment.Center,
-                    ) { T("×", ui.style(13, ui.c.nav, true)) }
+                    ) { T("×", ui.style(13, ui.c.navFill, true)) }
                 }
             }
         } else {
@@ -279,12 +279,10 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 T("未接続", ui.style(15, ui.c.onNav.copy(alpha = 0.8f)))
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier.height(34.dp).clip(RoundedCornerShape(999.dp)).background(ui.c.navFill)
-                .clickable { onSettings() }.padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center,
-        ) { T("設定", ui.style(15, ui.c.onNav, true)) }
+        Spacer(Modifier.width(4.dp))
+        // iOS のツールバーと同じ、青い文字だけのボタン
+        T("設定", ui.style(17, ui.c.tint),
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(horizontal = 10.dp, vertical = 8.dp))
     }
 }
 
@@ -472,14 +470,15 @@ private fun ShortcutRow(ui: Ui, short: Boolean = false) {
     val items = if (short) all.take(3) else all
     Row((if (short) Modifier else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
         items.forEach { (label, k) ->
-            // 上の帯ではネイビーの上の白い丸ボタン（ドコモシミュレーターのヘッダーボタンと同じ形）
+            // 上の帯では iPhone のキーと同じ白い角丸ボタン
             Box(
-                Modifier.padding(horizontal = 3.dp).height(34.dp).clip(RoundedCornerShape(999.dp))
+                Modifier.padding(horizontal = 3.dp).height(34.dp).shadow(1.dp, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(if (short) ui.c.navFill else ui.c.card)
                     .clickable { ui.buzz(); Keys.combo(k.first, k.second) }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { T(label, ui.style(15, if (short) ui.c.onNav else ui.c.ink, true)) }
+            ) { T(label, ui.style(15, if (short) ui.c.onNav else ui.c.ink)) }
         }
     }
 }
@@ -593,16 +592,14 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
     Column(Modifier.fillMaxSize()) {
         // ナビゲーションバー
         Row(
-            Modifier.fillMaxWidth().background(ui.c.nav).height(48.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            T("設定", ui.style(19, ui.c.onNav, true), Modifier.weight(1f))
-            Box(
-                Modifier.height(34.dp).clip(RoundedCornerShape(999.dp)).background(ui.c.navFill)
-                    .clickable { close() }.padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) { T("完了", ui.style(15, ui.c.onNav, true)) }
+            T("設定", ui.style(30, ui.c.ink, true), Modifier.weight(1f))
+            T("完了", ui.style(17, ui.c.tint, true),
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable { close() }.padding(horizontal = 8.dp, vertical = 6.dp))
         }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ui.c.sep))
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             // ── 左の列：キーボード ──
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 8.dp)) {
