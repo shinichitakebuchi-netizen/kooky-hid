@@ -244,6 +244,7 @@ private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
 private const val HOLD_MS = 380L
 
 private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
+    var noPad = false   // 速く打っている途中なので、動いてもトラックパッドにしない
     var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
     var ay = 0f
 }
@@ -317,6 +318,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 try { awaitPointerEventScope {
                     val ts = HashMap<PointerId, Touch>()
                     var accX = 0f; var accY = 0f; var accS = 0f
+                    var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
                     while (true) {
                         val deadline = ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.minOfOrNull { it.t0 + HOLD_MS }
                         val ev = if (deadline != null) {
@@ -335,7 +337,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         }
                         if (ev == null) continue
 
-                        val slop = 9f * dens
+                        val slop = stNow.padSlop * dens
                         for (c in ev.changes) {
                             if (c.pressed && !c.previousPressed) {
                                 val p: Offset = c.position
@@ -352,10 +354,15 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     if (r.kind == KeyLayout.ARROWPAD) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
                                     } else if (fusion && r.zone && !KeyCalib.running) {
-                                        ts[c.id] = Touch(i, p.x, p.y, now, PENDING, code)
+                                        val t = Touch(i, p.x, p.y, now, PENDING, code)
+                                        // 直前にキーを打ったばかり、またはほかの指がキーに触れている → 打っている途中とみなす
+                                        t.noPad = now - lastKey < (stNow.padGuard * 1000).toLong() ||
+                                            ts.values.any { it.mode == PENDING || it.mode == HELD }
+                                        ts[c.id] = t
                                     } else {
                                         ts[c.id] = Touch(i, p.x, p.y, now, NOW, code)
                                         press(r, code, p.x, p.y)
+                                        if (r.kind == KeyLayout.KEY) lastKey = now
                                     }
                                 }
                                 c.consume()
@@ -381,7 +388,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     c.consume()
                                     continue
                                 }
-                                if (t.mode == PENDING &&
+                                if (t.mode == PENDING && !t.noPad &&
                                     hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
                                     t.mode = PAD
                                     pressed.remove(t.i)
@@ -415,7 +422,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     pressed.remove(t.i)
                                     val r = rects[t.i]
                                     when (t.mode) {
-                                        PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code) }   // タップ → キーを打つ
+                                        PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code); lastKey = now }   // タップ → キーを打つ
                                         AP_WAIT -> { Keys.down(t.code); Keys.up(t.code) }                    // 矢印パッドのタップ
                                         HELD -> if (r.kind == KeyLayout.ARROWPAD) Keys.up(t.code) else release(r, t.code)
                                         NOW -> release(r, t.code)
