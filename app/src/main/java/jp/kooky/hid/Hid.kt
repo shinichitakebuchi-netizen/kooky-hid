@@ -253,7 +253,34 @@ object Hid {
     private fun send(id: Int, data: ByteArray) {
         val h = hid ?: return
         val d = host ?: return
-        io.execute { try { h.sendReport(d, id, data) } catch (_: Exception) {} }
+        io.execute { sendNow(h, d, id, data) }
+    }
+
+    /** 送れなかったとき（Bluetooth が混んでいるとき）は少し待って送り直す。離す報告が抜けると長押しになるため */
+    private fun sendNow(h: BluetoothHidDevice, d: BluetoothDevice, id: Int, data: ByteArray) {
+        for (i in 0 until 6) {
+            val ok = try { h.sendReport(d, id, data) } catch (_: Exception) { false }
+            if (ok) return
+            try { Thread.sleep(4) } catch (_: InterruptedException) { return }
+        }
+    }
+
+    /**
+     * クリック（押して離す）。押す→15ms→離す の順で送り、念のため 60ms 後にもう一度「離した」状態を送る。
+     * （押した報告と離した報告が続けて届かないと、iPad が長押しと受け取ることがあるため）
+     */
+    fun click(b: Int) {
+        val h = hid ?: return
+        val d = host ?: return
+        synchronized(mLock) { if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true) }
+        io.execute {
+            val base = synchronized(mLock) { mButtons }
+            sendNow(h, d, ID_MOUSE, byteArrayOf((base or b).toByte(), 0, 0, 0, 0))
+            try { Thread.sleep(15) } catch (_: InterruptedException) {}
+            sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+            try { Thread.sleep(60) } catch (_: InterruptedException) {}
+            sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+        }
     }
 
     fun keyboard(mods: Int, keys: List<Int>) {
@@ -320,7 +347,7 @@ object Hid {
         }
         io.execute {
             for (r in seq) {
-                try { h.sendReport(d, ID_KEYBOARD, r) } catch (_: Exception) {}
+                sendNow(h, d, ID_KEYBOARD, r)
                 try { Thread.sleep(12) } catch (_: InterruptedException) {}
             }
         }

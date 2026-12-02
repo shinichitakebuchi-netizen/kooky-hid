@@ -191,7 +191,8 @@ object Keys {
     private const val VOL_DRAG_MS = 500L
 
     fun volPress(b: Int) {
-        click(b)
+        // ⇧ などを押しているとき・ほかのボタンを押しているときは今まで通り。ふつうは Hid.click（離す報告を確実に送る）
+        if (mask() != 0 || buttons != 0 || held.isNotEmpty()) click(b) else Hid.click(b)
         volDrag = if (b == 1) 1 else 0      // ドラッグは左クリックだけ
         volT0 = android.os.SystemClock.uptimeMillis()
     }
