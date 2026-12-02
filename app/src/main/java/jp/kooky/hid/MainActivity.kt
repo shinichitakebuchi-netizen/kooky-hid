@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
         when (Settings.load(Settings.prefs(this)).volMode) {
             0 -> {
                 val b = if (up) 1 else 2
-                if (down) { if (repeat == 0) Keys.buttonDown(b) } else Keys.buttonUp(b)
+                if (down) { if (repeat == 0) Keys.volPress(b) } else Keys.volRelease(b)
                 return true
             }
             1 -> if (up) {
@@ -666,7 +666,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押したままなぞるとドラッグできます。配列は、iPadが鍵をどちらの配列として受け取っているかに合わせます。")
+                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。＋を押したまま少し待ってからなぞるとドラッグできます。配列は、iPadが鍵をどちらの配列として受け取っているかに合わせます。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {
