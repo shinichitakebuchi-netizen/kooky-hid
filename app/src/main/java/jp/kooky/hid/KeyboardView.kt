@@ -457,6 +457,33 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
         ) {
+            // 分けたとき：真ん中のすき間に、打った文字（ひらがな）を出す
+            if (st.split) {
+                val lefts = rects.filter { it.cx < half && it.y < (rects.maxOfOrNull { r -> r.y } ?: 0f) }
+                val rights = rects.filter { it.cx > half && it.y < (rects.maxOfOrNull { r -> r.y } ?: 0f) }
+                val gl = lefts.maxOfOrNull { it.x + it.w } ?: half
+                val gr = rights.minOfOrNull { it.x } ?: half
+                val gt = rects.minOfOrNull { it.y } ?: 0f
+                val gb = rects.maxOfOrNull { it.y } ?: H
+                if (gr - gl > 20 * dens) {
+                    val typed = Keys.typed
+                    val shown = if (Keys.kana) Romaji.toKana(typed) else typed
+                    Box(
+                        Modifier.offset { IntOffset((gl + 6 * dens).roundToInt(), (gt + 4 * dens).roundToInt()) }
+                            .size(((gr - gl) / dens - 12).dp, ((gb - gt) / dens - 8).dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(ui.area.copy(alpha = 0.5f))
+                            .padding(8.dp),
+                    ) {
+                        if (typed.isNotEmpty()) {
+                            T(shown.takeLast(80) + "▏", ui.style(17), Modifier.align(Alignment.BottomStart))
+                            T("×", ui.style(16, ui.sub),
+                                Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(10.dp))
+                                    .pointerInput(Unit) { detectTapGestures { Keys.clearTyped() } }.padding(horizontal = 6.dp))
+                        }
+                    }
+                }
+            }
             // フュージョンの範囲（なぞっている間だけ、枠を出す）
             if (st.fusion && !st.split && padActive && zoneBottom > zoneTop) {
                 Box(

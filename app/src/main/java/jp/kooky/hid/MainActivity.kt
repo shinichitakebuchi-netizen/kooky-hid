@@ -205,7 +205,7 @@ private fun App(
 
     Box(Modifier.fillMaxSize().background(ui.bg).systemBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(ui, wide, tab, { tab = it }, onStatus = { showDevices = true }, onSettings = { showSettings = true },
+            TopBar(ui, wide, tab, { tab = it }, showTyped = !st.split, onStatus = { showDevices = true }, onSettings = { showSettings = true },
                 onRotate = { update(st.copy(landscape = !st.landscape)) })
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
@@ -224,7 +224,7 @@ private fun App(
 }
 
 @Composable
-private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit) {
+private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTyped: Boolean, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit) {
     // 高さは固定（打った文字が出ても、下のキーボードの大きさが変わらないように）
     Row(
         Modifier.fillMaxWidth().height(if (wide) 44.dp else 56.dp).padding(horizontal = 16.dp),
@@ -240,11 +240,12 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
             Spacer(Modifier.width(6.dp))
             val typed = Keys.typed
             // キータブでは、上の帯にショートカット（すべて選択・コピーなど）も並べる
+            // 分けたときは、打った文字は真ん中のすき間に出すので、上の帯はショートカットだけにする
             if (tab == 1) {
-                Box(Modifier.weight(1.3f)) { ShortcutRow(ui) }
+                Box(Modifier.weight(if (showTyped) 1.3f else 1f)) { ShortcutRow(ui) }
                 Spacer(Modifier.width(6.dp))
             }
-            Row(
+            if (showTyped) Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(ui.area)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

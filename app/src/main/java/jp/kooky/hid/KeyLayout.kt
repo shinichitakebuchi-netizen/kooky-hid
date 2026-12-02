@@ -150,9 +150,8 @@ object KeyLayout {
     ) + lowArrows.map { it.copy(w = 1f) }
 
     // 。の右にクリック（●）、↑ は ↓ の真上
-    // N は 1 キー右から（以前の M の位置）
-    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(GAP) + gapOf(1f) +
-        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(0.5f), Def("●", 0, 1f, kind = CLICK), upS, gapOf(1f))
+    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(GAP) +
+        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(1.5f), Def("●", 0, 1f, kind = CLICK), upS, gapOf(1f))
 
     private fun splitRows(jisLayout: Boolean, symbols: Boolean): List<List<Def>> {
         val top: List<List<Def>> = if (!symbols) {
