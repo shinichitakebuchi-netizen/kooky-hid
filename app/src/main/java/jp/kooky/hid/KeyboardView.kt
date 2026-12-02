@@ -361,7 +361,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
-                                    } else if (fusion && r.zone && !KeyCalib.running) {
+                                    } else if ((fusion || stNow.split) && r.zone && !KeyCalib.running) {
                                         val t = Touch(i, p.x, p.y, now, PENDING, code)
                                         // 直前にキーを打ったばかり、またはほかの指がキーに触れている → 打っている途中とみなす
                                         t.noPad = now - lastKey < (stNow.padGuard * 1000).toLong() ||
@@ -458,7 +458,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
             }
         ) {
             // フュージョンの範囲（なぞっている間だけ、枠を出す）
-            if (st.fusion && padActive && zoneBottom > zoneTop) {
+            if (st.fusion && !st.split && padActive && zoneBottom > zoneTop) {
                 Box(
                     Modifier.offset { IntOffset(0, zoneTop.roundToInt()) }
                         .size((W / dens).dp, ((zoneBottom - zoneTop) / dens).dp)
@@ -531,6 +531,11 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
     // 分割のとき：左手側は左端から、右手側は真ん中のすき間（gapW）のすぐ右から、どの段も同じ位置で始める
     // （Y・H・N が縦にそろう。参考にした折りたたみキーボードと同じ）
     val split = rows.any { r -> r.any { it.flex } }
+    // なぞるとトラックパッドになるキー：分割のときは右下の矢印だけ、ふつうのときは文字の3段
+    val arrowCodes = setOf(HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
+    fun zoneOf(ri: Int, d: KeyLayout.Def) =
+        if (split) d.kind == KeyLayout.KEY && d.code in arrowCodes
+        else ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP
     fun leftW(r: List<KeyLayout.Def>) = r.takeWhile { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
     fun rightW(r: List<KeyLayout.Def>) = r.dropWhile { !it.flex }.drop(1).sumOf { it.w.toDouble() }.toFloat()
     val maxL = if (split) rows.maxOf { leftW(it) } else 0f
@@ -566,10 +571,10 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                 // 縦2段の ⏎ は、上の段の上側 20% をあけて始める（すぐ上の ⌫ と押し間違えないように）
                 d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.2f, w,
                     h * 0.8f + rowH[ri + 1],
-                    zone = ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP,
+                    zone = zoneOf(ri, d),
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
-                    zone = ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP,
+                    zone = zoneOf(ri, d),
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
             }
             x += w

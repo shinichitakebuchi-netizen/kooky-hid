@@ -581,7 +581,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
         Btn(ui, "調整値を初期に戻す", Modifier.fillMaxWidth()) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
         ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
         SliderRow(ui, "分けたときの真ん中のすき間（キー何個分）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
-        Note(ui, "分けたときは、真ん中をなぞるとトラックパッド、軽くタップするとクリック。タップしてすぐもう一度触れて動かすとドラッグになります。")
+        Note(ui, "分けたときは、右下の矢印キーをなぞるとトラックパッド（2本指でスクロール）、タップで矢印。。の右の●がクリックです。")
         ToggleRow(ui, "フュージョン（文字の3段をなぞるとトラックパッド）", st.fusion) { update(st.copy(fusion = it)) }
         SliderRow(ui, "なぞったと判定する距離（dp・大きいほどカーソルが出にくい）", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
         SliderRow(ui, "打ったあとトラックパッドにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }

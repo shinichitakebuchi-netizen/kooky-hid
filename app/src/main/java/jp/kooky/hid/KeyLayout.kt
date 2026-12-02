@@ -145,13 +145,13 @@ object KeyLayout {
     private fun splitBottom(): List<Def> = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
         k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.25f),
-        flexOf(PADAREA),
-        // 右のスペースはなくして、そこもタッチパッドに
-        Def("", 0, 2f, kind = PADAREA), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
-    ) + lowArrows.map { it.copy(w = 1f) }
+        flexOf(GAP),   // 真ん中は使わない
+        k("space", HidKeys.SPACE, w = 2f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
+    ) + lowArrows.map { it.copy(w = 1f) } + gapOf(0.5f)
 
-    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(PADAREA) +
-        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(1f), upS)   // ↑ は ↓ の真上
+    // 。の右にクリック（●）、↑ は ↓ の真上
+    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(GAP) +
+        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), Def("●", 0, 1f, kind = CLICK), upS, gapOf(1.5f))
 
     private fun splitRows(jisLayout: Boolean, symbols: Boolean): List<List<Def>> {
         val top: List<List<Def>> = if (!symbols) {
@@ -159,17 +159,17 @@ object KeyLayout {
             // nums = esc, 1〜0, ー, ⌫
             listOf(
                 nums.take(6) + flexOf(GAP) + gapOf(0.5f) + nums.subList(6, nums.size - 1) + bsS,
-                listOf(tab) + letters("qwert") + flexOf(PADAREA) + letters("yuiop") + enterS,
-                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) +
-                    letters("hjkl") + gapOf(1f) + underS,
+                listOf(tab) + letters("qwert") + flexOf(GAP) + letters("yuiop") + gapOf(1f) + enterS,
+                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(GAP) +
+                    letters("hjkl") + gapOf(2f) + underS,
             )
         } else {
             val its = if (jisLayout) jisSymItems else usSymItems
             listOf(
                 listOf(esc) + its[0].take(5) + flexOf(GAP) + gapOf(0.5f) + its[0].drop(5) + bsS,
-                listOf(tab) + its[1].take(5) + flexOf(PADAREA) + its[1].drop(5) + enterS,
-                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) +
-                    its[2].drop(5) + gapOf(1f) + underS,
+                listOf(tab) + its[1].take(5) + flexOf(GAP) + its[1].drop(5) + gapOf(1f) + enterS,
+                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(GAP) +
+                    its[2].drop(5) + gapOf(2f) + underS,
             )
         }
         return top + listOf(splitZ(), splitBottom())
