@@ -50,6 +50,8 @@ internal class KRect(
     val sh: Boolean,
     val x: Float, val y: Float, val w: Float, val h: Float,
     val zone: Boolean = false,   // なぞるとトラックパッドになる範囲（文字の3段）
+    val fnCode: Int = 0,         // fn のときに送るキー
+    val fnLabel: String = "",
 ) {
     val cx get() = x + w / 2
     val cy get() = y + h / 2
@@ -239,7 +241,7 @@ private const val PAD = 2
 private const val NOW = 3       // すぐ反応するキー（文字の3段以外）
 private const val HOLD_MS = 380L
 
-private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int)
+private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int)
 
 @Composable
 private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide: Boolean) {
@@ -256,18 +258,19 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         val H = constraints.maxHeight.toFloat()
         val rows = KeyLayout.rows(st.jis, symbols)
         val rowH: List<Float> = if (wide) {
-            val ws = rows.indices.map { if (it == 0) 0.8f else 1f }
+            val ws = rows.indices.map { if (it == 0) 0.85f else 1f }
             ws.map { it / ws.sum() * H }
-        } else rows.indices.map { (if (it == 0) 36f else 48f) * dens }
+        } else rows.indices.map { (if (it == 0) 44f else 50f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
         val rects = remember(st.jis, symbols, W, H, wide) { buildRects(rows, rowH, top0, W, st.gapW) }
         val half = W / 2
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
         val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
 
-        fun press(r: KRect, x: Float, y: Float) {
+        fun press(r: KRect, code: Int, x: Float, y: Float) {
             when {
                 r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
+                r.kind == KeyLayout.FN -> Keys.tapFn()
                 r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
                 r.kind == KeyLayout.LAYER -> symbols = !symbols
                 r.kind == KeyLayout.SYM -> {
@@ -276,15 +279,15 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         Keys.combo(if (r.sh) HidKeys.SHIFT else 0, r.code)
                     }
                 }
-                KeyCalib.running -> KeyCalib.onKey(r.code, x, y, rects, dens, half, stNow, updateNow)
-                else -> Keys.down(r.code)
+                KeyCalib.running -> KeyCalib.onKey(code, x, y, rects, dens, half, stNow, updateNow)
+                else -> Keys.down(code)
             }
         }
 
-        fun release(r: KRect) {
+        fun release(r: KRect, code: Int) {
             when {
                 r.kind == KeyLayout.CLICK -> Keys.buttonUp(1)
-                r.kind == KeyLayout.KEY && !KeyCalib.running -> Keys.up(r.code)
+                r.kind == KeyLayout.KEY && !KeyCalib.running -> Keys.up(code)
             }
         }
 
@@ -306,7 +309,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         val now = SystemClock.uptimeMillis()
                         for (t in ts.values) if (t.mode == PENDING && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD
-                            press(rects[t.i], t.sx, t.sy)
+                            press(rects[t.i], t.code, t.sx, t.sy)
                         }
                         if (ev == null) continue
 
@@ -320,13 +323,15 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 val i = rects.indexOfFirst { it.contains(qx, qy) }
                                 if (i >= 0) {
                                     val r = rects[i]
+                                    // fn のときは F1〜F12・del・home などに変わる
+                                    val code = if (Keys.fn != Keys.OFF && r.fnCode != 0) r.fnCode else r.code
                                     ui.buzz()
                                     pressed.add(i)
                                     if (fusion && r.zone && !KeyCalib.running) {
-                                        ts[c.id] = Touch(i, p.x, p.y, now, PENDING)
+                                        ts[c.id] = Touch(i, p.x, p.y, now, PENDING, code)
                                     } else {
-                                        ts[c.id] = Touch(i, p.x, p.y, now, NOW)
-                                        press(r, p.x, p.y)
+                                        ts[c.id] = Touch(i, p.x, p.y, now, NOW, code)
+                                        press(r, code, p.x, p.y)
                                     }
                                 }
                                 c.consume()
@@ -366,8 +371,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     pressed.remove(t.i)
                                     val r = rects[t.i]
                                     when (t.mode) {
-                                        PENDING -> { press(r, t.sx, t.sy); release(r) }   // タップ → キーを打つ
-                                        HELD, NOW -> release(r)
+                                        PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code) }   // タップ → キーを打つ
+                                        HELD, NOW -> release(r, t.code)
                                         else -> {}
                                     }
                                 }
@@ -393,11 +398,20 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
             }
             rects.forEachIndexed { i, r ->
                 val isDown = i in pressed
-                val modState = if (r.kind == KeyLayout.MOD) (Keys.mods[r.code] ?: Keys.OFF) else Keys.OFF
+                val modState = when (r.kind) {
+                    KeyLayout.MOD -> Keys.mods[r.code] ?: Keys.OFF
+                    KeyLayout.FN -> Keys.fn
+                    else -> Keys.OFF
+                }
                 val on = isDown || modState != Keys.OFF
-                val label = if (shift && r.kind == KeyLayout.KEY && r.shifted.isNotEmpty()) r.shifted else r.label
+                val fnOn = Keys.fn != Keys.OFF
+                val label = when {
+                    fnOn && r.fnLabel.isNotEmpty() -> r.fnLabel
+                    shift && r.kind == KeyLayout.KEY && r.shifted.isNotEmpty() -> r.shifted
+                    else -> r.label
+                }
                 val base = when (r.kind) {
-                    KeyLayout.MOD -> ui.area
+                    KeyLayout.MOD, KeyLayout.FN -> ui.area
                     KeyLayout.CLICK -> ui.accent.copy(alpha = 0.35f)
                     KeyLayout.LAYER -> if (symbols) ui.accent.copy(alpha = 0.5f) else ui.area
                     else -> ui.raised
@@ -434,14 +448,16 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                 KeyLayout.GAP -> {}
                 KeyLayout.ARROWS -> {
                     val t = w / 3
-                    out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, false, x, y, t, h))
-                    out.add(KRect(HidKeys.UP, "↑", "", KeyLayout.KEY, false, x + t, y, t, h / 2))
-                    out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2))
-                    out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h))
+                    // fn のときは home / pg↑ / pg↓ / end（参考にしたキーボードと同じ）
+                    out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, false, x, y, t, h, fnCode = HidKeys.HOME, fnLabel = "home"))
+                    out.add(KRect(HidKeys.UP, "↑", "", KeyLayout.KEY, false, x + t, y, t, h / 2, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"))
+                    out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
+                    out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h, fnCode = HidKeys.END, fnLabel = "end"))
                 }
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w,
                     if (d.tall && ri + 1 < rowH.size) h + rowH[ri + 1] else h,
-                    zone = ri in 2..4 && d.kind == KeyLayout.KEY))
+                    zone = ri in 1..3 && d.kind == KeyLayout.KEY,
+                    fnCode = d.fnCode, fnLabel = d.fnLabel))
             }
             x += w
         }

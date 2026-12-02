@@ -127,11 +127,18 @@ object Keys {
 
     fun mask(): Int = mods.entries.filter { it.value != OFF }.fold(0) { a, e -> a or e.key }
 
+    /** fn（iPadには送らない）。修飾キーと同じく 1回だけ→固定→解除 */
+    var fn by mutableStateOf(OFF)
+        private set
+
+    fun tapFn() { fn = when (fn) { OFF -> ONCE; ONCE -> LOCK; else -> OFF } }
+
     fun tapMod(m: Int) {
         mods[m] = when (mods[m]) { OFF -> ONCE; ONCE -> LOCK; else -> OFF }
     }
 
     private fun clearOnce() {
+        if (fn == ONCE) fn = OFF
         for (k in mods.keys.toList()) if (mods[k] == ONCE) mods[k] = OFF
     }
 
