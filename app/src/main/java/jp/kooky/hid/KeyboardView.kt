@@ -422,7 +422,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
-    fun wOf(d: KeyLayout.Def) = if (d.kind == KeyLayout.GAP) gapW else d.w
+    fun wOf(d: KeyLayout.Def) = d.w
     rows.forEachIndexed { ri, row ->
         val h = rowH[ri]
         val sum = row.sumOf { wOf(it).toDouble() }.toFloat()
@@ -439,7 +439,8 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h))
                 }
-                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
+                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w,
+                    if (d.tall && ri + 1 < rowH.size) h + rowH[ri + 1] else h,
                     zone = ri in 2..4 && d.kind == KeyLayout.KEY))
             }
             x += w

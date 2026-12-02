@@ -4,7 +4,7 @@ package jp.kooky.hid
  * 「キー」タブのキーボード配置。
  * スマホを横向きにして両手で包むように持ち、親指で打つことを前提にしている。
  *  ・文字の段には英字だけを置き、記号（; ' , . / など）は「記号」キーで切り替える別の面へ
- *  ・よく使う ⌫ と ⏎ は右の親指が届く端に大きく、⇧ は左右の端に
+ *  ・⏎ は右端に縦2段ぶんの大きさ、ー と ⌫ はその上に半分ずつ並べる。⇧ は左右の端に
  *  ・、と 。は一番下の段（右の親指の近く）
  * 各段の幅の合計は 12 にそろえる。
  */
@@ -24,6 +24,7 @@ object KeyLayout {
         val shifted: String = "",
         val kind: Int = KEY,
         val sh: Boolean = false,
+        val tall: Boolean = false,   // 下の段までのびる（縦2段ぶんの ⏎）
     )
 
     private fun k(label: String, code: Int, shifted: String = "", w: Float = 1f) = Def(label, code, w, shifted)
@@ -48,9 +49,12 @@ object KeyLayout {
         Def("", 0, 2f, kind = ARROWS),
     )
 
+    private val bigEnter = Def("⏎", HidKeys.ENTER, 2f, tall = true)
+    private val underEnter = Def("", 0, 2f, kind = GAP)   // ⏎ が下にのびてくる場所
+
     private fun lettersRows(): List<List<Def>> = listOf(
-        letters("qwertyuiop") + k("⌫", HidKeys.BACKSPACE, w = 2f),
-        listOf(Def("記号", 0, 1f, kind = LAYER)) + letters("asdfghjkl") + k("⏎", HidKeys.ENTER, w = 2f),
+        letters("qwertyuiop") + bigEnter,
+        listOf(Def("記号", 0, 1f, kind = LAYER)) + letters("asdfghjkl") + underEnter,
         listOf(mod("⇧", HidKeys.SHIFT, 2.5f)) + letters("zxcvbnm") + mod("⇧", HidKeys.SHIFT, 2.5f),
     )
 
@@ -58,24 +62,24 @@ object KeyLayout {
     private val usNumbers = listOf(
         k("1", 0x1E, "!"), k("2", 0x1F, "@"), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
         k("6", 0x23, "^"), k("7", 0x24, "&"), k("8", 0x25, "*"), k("9", 0x26, "("), k("0", 0x27, ")"),
-        k("-", HidKeys.MINUS, "_", w = 2f),
+        k("ー", HidKeys.MINUS, "_"), k("⌫", HidKeys.BACKSPACE),
     )
     private val usSym = listOf(
         listOf(
             sy("!", 0x1E, true), sy("@", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
             sy("^", 0x23, true), sy("&", 0x24, true), sy("*", 0x25, true), sy("(", 0x26, true), sy(")", 0x27, true),
-            sy("-", 0x2D), sy("=", 0x2E),
+            sy("-", 0x2D), k("⌫", HidKeys.BACKSPACE),
         ),
         listOf(
             sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
             sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
-            k("⌫", HidKeys.BACKSPACE, w = 2f),
+            bigEnter,
         ),
         listOf(
             Def("ABC", 0, 1f, kind = LAYER),
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
-            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true),
-            k("⏎", HidKeys.ENTER, w = 3f),
+            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
+            underEnter,
         ),
     )
 
@@ -83,24 +87,24 @@ object KeyLayout {
     private val jisNumbers = listOf(
         k("1", 0x1E, "!"), k("2", 0x1F, "\""), k("3", 0x20, "#"), k("4", 0x21, "$"), k("5", 0x22, "%"),
         k("6", 0x23, "&"), k("7", 0x24, "'"), k("8", 0x25, "("), k("9", 0x26, ")"), k("0", 0x27),
-        k("-", HidKeys.MINUS, "=", w = 2f),
+        k("ー", HidKeys.MINUS, "="), k("⌫", HidKeys.BACKSPACE),
     )
     private val jisSym = listOf(
         listOf(
             sy("!", 0x1E, true), sy("\"", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
             sy("&", 0x23, true), sy("'", 0x24, true), sy("(", 0x25, true), sy(")", 0x26, true),
-            sy("=", 0x2D, true), sy("~", 0x2E, true), sy("|", 0x89, true),
+            sy("=", 0x2D, true), sy("~", 0x2E, true), k("⌫", HidKeys.BACKSPACE),
         ),
         listOf(
             sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
             sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
-            k("⌫", HidKeys.BACKSPACE, w = 2f),
+            bigEnter,
         ),
         listOf(
             Def("ABC", 0, 1f, kind = LAYER),
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
-            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true),
-            k("⏎", HidKeys.ENTER, w = 3f),
+            sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
+            underEnter,
         ),
     )
 

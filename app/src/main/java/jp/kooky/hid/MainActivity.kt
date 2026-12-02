@@ -223,11 +223,11 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (typed.isEmpty()) {
-                    T("打った文字がここに出ます", ui.style(14, ui.sub.copy(alpha = 0.6f)), Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                 } else {
                     // 新しい文字が右端に来るように、後ろから切り出す
                     val shown = if (Keys.kana) Romaji.toKana(typed) else typed
-                    T((if (Keys.kana) "あ " else "A ") + shown.takeLast(if (wide) 50 else 20) + "▏", ui.style(16), Modifier.weight(1f))
+                    T(shown.takeLast(if (wide) 50 else 20) + "▏", ui.style(16), Modifier.weight(1f))
                     T("×", ui.style(16, ui.sub), Modifier.clip(CircleShape).clickable { Keys.clearTyped() }.padding(horizontal = 6.dp))
                 }
             }
