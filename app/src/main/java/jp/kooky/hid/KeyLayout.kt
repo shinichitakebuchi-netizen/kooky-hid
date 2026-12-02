@@ -19,6 +19,7 @@ object KeyLayout {
     const val SYM = 5      // 記号（押した瞬間に1回打つ。sh=true なら ⇧ をつけて送る）
     const val LAYER = 6    // 「記号」の面に切り替える
     const val FN = 7       // fn（iPadには送らない。押している間の意味を変える）
+    const val ARROWPAD = 8 // 矢印パッド（タップで矢印、なぞると動かした分だけ矢印を送る。Z段から一番下まで）
 
     data class Def(
         val label: String,
@@ -52,10 +53,10 @@ object KeyLayout {
     // 一番下の段：スペースは左右の親指に1つずつ
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1.1f),
-        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.35f),
-        k("space", HidKeys.SPACE, w = 2.35f), k("かな", HidKeys.KANA, w = 1.1f),
+        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.475f),
+        k("space", HidKeys.SPACE, w = 2.475f), k("かな", HidKeys.KANA, w = 1.1f),
         Def("fn", 0, 1f, kind = FN),
-        Def("", 0, 2.5f, kind = ARROWS),
+        gapOf(2.25f),   // 矢印パッドが上からのびてくる場所
     )
 
     // 数字の段（fn で F1〜F12）
@@ -73,7 +74,7 @@ object KeyLayout {
         listOf(tab) + letters("qwertyuiop") + bigEnter,
         listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfghjkl") + click + underEnter,
         listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
-            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), mod("⇧", HidKeys.SHIFT, 2.25f)),
+            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), Def("", 0, 2.25f, kind = ARROWPAD, tall = true)),
     )
 
     // ── US配列 ──

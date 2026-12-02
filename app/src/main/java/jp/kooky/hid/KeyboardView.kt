@@ -239,9 +239,28 @@ private const val PENDING = 0
 private const val HELD = 1
 private const val PAD = 2
 private const val NOW = 3       // すぐ反応するキー（文字の3段以外）
+private const val AP_WAIT = 4   // 矢印パッド：触れたところ（タップか、なぞるか、長押しか待つ）
+private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
 private const val HOLD_MS = 380L
 
-private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int)
+private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
+    var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
+    var ay = 0f
+}
+
+/** 矢印パッドの中のどこを押したか → 矢印のキー（fn のときは home / pg↑ / pg↓ / end） */
+private fun padDir(r: KRect, x: Float, y: Float): Int {
+    val dx = x - r.cx; val dy = y - r.cy
+    return arrowCode(if (abs(dx) > abs(dy)) (if (dx < 0) HidKeys.LEFT else HidKeys.RIGHT)
+    else (if (dy < 0) HidKeys.UP else HidKeys.DOWN))
+}
+
+private fun arrowCode(dir: Int): Int = if (Keys.fn == Keys.OFF) dir else when (dir) {
+    HidKeys.LEFT -> HidKeys.HOME
+    HidKeys.RIGHT -> HidKeys.END
+    HidKeys.UP -> HidKeys.PAGE_UP
+    else -> HidKeys.PAGE_DOWN
+}
 
 @Composable
 private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide: Boolean) {
@@ -299,7 +318,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     val ts = HashMap<PointerId, Touch>()
                     var accX = 0f; var accY = 0f; var accS = 0f
                     while (true) {
-                        val deadline = ts.values.filter { it.mode == PENDING }.minOfOrNull { it.t0 + HOLD_MS }
+                        val deadline = ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.minOfOrNull { it.t0 + HOLD_MS }
                         val ev = if (deadline != null) {
                             val wait = max(1L, deadline - SystemClock.uptimeMillis())
                             withTimeoutOrNull(wait) { awaitPointerEvent() }
@@ -310,6 +329,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         for (t in ts.values) if (t.mode == PENDING && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD
                             press(rects[t.i], t.code, t.sx, t.sy)
+                        } else if (t.mode == AP_WAIT && now - t.t0 >= HOLD_MS) {
+                            t.mode = HELD          // 矢印パッドの長押し：押しっぱなし（iPadが連続で動かす）
+                            Keys.down(t.code)
                         }
                         if (ev == null) continue
 
@@ -327,7 +349,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     val code = if (Keys.fn != Keys.OFF && r.fnCode != 0) r.fnCode else r.code
                                     ui.buzz()
                                     pressed.add(i)
-                                    if (fusion && r.zone && !KeyCalib.running) {
+                                    if (r.kind == KeyLayout.ARROWPAD) {
+                                        ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
+                                    } else if (fusion && r.zone && !KeyCalib.running) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, PENDING, code)
                                     } else {
                                         ts[c.id] = Touch(i, p.x, p.y, now, NOW, code)
@@ -337,6 +361,26 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 c.consume()
                             } else if (c.pressed) {
                                 val t = ts[c.id] ?: continue
+                                // 矢印パッド：なぞった分だけ矢印を送る（⇧ を固定していれば範囲選択になる）
+                                if (t.mode == AP_WAIT &&
+                                    hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) t.mode = AP_SWIPE
+                                if (t.mode == AP_SWIPE) {
+                                    t.ax += c.position.x - c.previousPosition.x
+                                    t.ay += c.position.y - c.previousPosition.y
+                                    val step = 22f * dens
+                                    while (abs(t.ax) >= step) {
+                                        val code = arrowCode(if (t.ax < 0) HidKeys.LEFT else HidKeys.RIGHT)
+                                        Keys.down(code); Keys.up(code)
+                                        t.ax -= if (t.ax < 0) -step else step
+                                    }
+                                    while (abs(t.ay) >= step) {
+                                        val code = arrowCode(if (t.ay < 0) HidKeys.UP else HidKeys.DOWN)
+                                        Keys.down(code); Keys.up(code)
+                                        t.ay -= if (t.ay < 0) -step else step
+                                    }
+                                    c.consume()
+                                    continue
+                                }
                                 if (t.mode == PENDING &&
                                     hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
                                     t.mode = PAD
@@ -372,7 +416,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     val r = rects[t.i]
                                     when (t.mode) {
                                         PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code) }   // タップ → キーを打つ
-                                        HELD, NOW -> release(r, t.code)
+                                        AP_WAIT -> { Keys.down(t.code); Keys.up(t.code) }                    // 矢印パッドのタップ
+                                        HELD -> if (r.kind == KeyLayout.ARROWPAD) Keys.up(t.code) else release(r, t.code)
+                                        NOW -> release(r, t.code)
                                         else -> {}
                                     }
                                 }
@@ -416,6 +462,27 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     KeyLayout.LAYER -> if (symbols) ui.accent.copy(alpha = 0.5f) else ui.area
                     else -> ui.raised
                 }
+                if (r.kind == KeyLayout.ARROWPAD) {
+                    val fnOn2 = Keys.fn != Keys.OFF
+                    Box(
+                        Modifier
+                            .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
+                            .size((r.w / dens).dp, (r.h / dens).dp)
+                            .padding(2.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDown) ui.accent.copy(alpha = 0.4f) else ui.area)
+                            .border(1.dp, ui.line.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(4.dp),
+                    ) {
+                        val st2 = ui.style(if (fnOn2) 10 else 16, ui.text)
+                        T(if (fnOn2) "pg↑" else "↑", st2, Modifier.align(Alignment.TopCenter))
+                        T(if (fnOn2) "pg↓" else "↓", st2, Modifier.align(Alignment.BottomCenter))
+                        T(if (fnOn2) "home" else "←", st2, Modifier.align(Alignment.CenterStart))
+                        T(if (fnOn2) "end" else "→", st2, Modifier.align(Alignment.CenterEnd))
+                        T("パッド", ui.style(9, ui.sub.copy(alpha = 0.6f)), Modifier.align(Alignment.Center))
+                    }
+                    return@forEachIndexed
+                }
                 Box(
                     Modifier
                         .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
@@ -454,6 +521,9 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h, fnCode = HidKeys.END, fnLabel = "end"))
                 }
+                // 矢印パッドは、下の段までまるごとのばす
+                d.kind == KeyLayout.ARROWPAD && ri + 1 < rowH.size ->
+                    out.add(KRect(0, "", "", d.kind, false, x, y, w, h + rowH[ri + 1]))
                 // 縦2段の ⏎ は、上の段の上側 35% をあけて始める（すぐ上の ⌫ と押し間違えないように）
                 d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.35f, w,
                     h * 0.65f + rowH[ri + 1],
