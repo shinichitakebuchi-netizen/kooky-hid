@@ -10,6 +10,7 @@ object KeyLayout {
     const val MOD = 1      // 修飾キー（タップで 1回だけ→固定→解除）
     const val ARROWS = 2   // 矢印の逆T字
     const val GAP = 3      // 真ん中のすき間
+    const val CLICK = 4    // 一番下の段の真ん中：クリック（モキボの赤いボタンと同じ考え方）
 
     private const val GAP_W = 1.2f
 
@@ -39,7 +40,7 @@ object KeyLayout {
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1.1f), mod("opt", HidKeys.ALT, 1.1f), mod("⌘", HidKeys.CMD, 1.3f),
         k("英数", HidKeys.EISU, w = 1.2f), k("space", HidKeys.SPACE, w = 1.3f),
-        gap,
+        Def("●", 0, GAP_W, kind = CLICK),
         k("space", HidKeys.SPACE, w = 1.3f), k("かな", HidKeys.KANA, w = 1.2f),
         mod("⌘", HidKeys.CMD, 1.3f), mod("opt", HidKeys.ALT, 1.1f),
         Def("", 0, 3.6f, kind = ARROWS),

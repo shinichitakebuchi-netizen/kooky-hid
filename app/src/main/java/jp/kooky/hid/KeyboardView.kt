@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerId
+import android.os.SystemClock
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -47,6 +48,7 @@ import kotlin.math.roundToInt
 internal class KRect(
     val code: Int, val label: String, val shifted: String, val kind: Int,
     val x: Float, val y: Float, val w: Float, val h: Float,
+    val zone: Boolean = false,   // なぞるとトラックパッドになる範囲（文字の3段）
 ) {
     val cx get() = x + w / 2
     val cy get() = y + h / 2
@@ -222,12 +224,28 @@ private fun CalibResult(ui: Ui, r: KeyCalib.Result, update: (Settings) -> Unit) 
     }
 }
 
-/** キーボード本体。キーの場所を自分で計算して、触れた場所（補正つき）からキーを決める */
+/**
+ * キーボード本体。キーの場所を自分で計算して、触れた場所（補正つき）からキーを決める。
+ * フュージョン（モキボ Fusion Keyboard を参考）：文字の3段は、なぞるとトラックパッド、タップするとキー。
+ *  ・触れて動かさずに離す → キーを打つ
+ *  ・触れたまま少し動かす → トラックパッド（1本指でポインタ、2本指でスクロール）
+ *  ・触れたまま動かさずに待つ → キーの長押し（⌫ などの連続入力）
+ *  一番下の段の真ん中の「●」はクリック（押しながら別の指でなぞるとドラッグ）。
+ */
+private const val PENDING = 0
+private const val HELD = 1
+private const val PAD = 2
+private const val NOW = 3       // すぐ反応するキー（文字の3段以外）
+private const val HOLD_MS = 380L
+
+private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int)
+
 @Composable
 private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide: Boolean) {
     val dens = LocalDensity.current.density
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
     val pressed = remember { mutableStateListOf<Int>() }
+    var padActive by remember { mutableStateOf(false) }
     val stNow by rememberUpdatedState(st)
     val updateNow by rememberUpdatedState(update)
 
@@ -242,13 +260,47 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
         val rects = remember(st.jis, W, H, st.gapW, wide) { buildRects(rows, rowH, top0, W, st.gapW) }
         val half = W / 2
+        val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
+        val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
+
+        fun press(r: KRect, x: Float, y: Float) {
+            when {
+                r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
+                r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
+                KeyCalib.running -> KeyCalib.onKey(r.code, x, y, rects, dens, half, stNow, updateNow)
+                else -> Keys.down(r.code)
+            }
+        }
+
+        fun release(r: KRect) {
+            when {
+                r.kind == KeyLayout.CLICK -> Keys.buttonUp(1)
+                r.kind == KeyLayout.KEY && !KeyCalib.running -> Keys.up(r.code)
+            }
+        }
 
         Box(
-            Modifier.fillMaxSize().pointerInput(rects, st.lDx, st.lDy, st.rDx, st.rDy) {
+            Modifier.fillMaxSize().pointerInput(rects, st.fusion) {
+                val fusion = st.fusion
                 awaitPointerEventScope {
-                    val active = HashMap<PointerId, Int>()
+                    val ts = HashMap<PointerId, Touch>()
+                    var accX = 0f; var accY = 0f; var accS = 0f
                     while (true) {
-                        val ev = awaitPointerEvent()
+                        val deadline = ts.values.filter { it.mode == PENDING }.minOfOrNull { it.t0 + HOLD_MS }
+                        val ev = if (deadline != null) {
+                            val wait = max(1L, deadline - SystemClock.uptimeMillis())
+                            withTimeoutOrNull(wait) { awaitPointerEvent() }
+                        } else awaitPointerEvent()
+
+                        // 動かさずに待った → キーの長押し
+                        val now = SystemClock.uptimeMillis()
+                        for (t in ts.values) if (t.mode == PENDING && now - t.t0 >= HOLD_MS) {
+                            t.mode = HELD
+                            press(rects[t.i], t.sx, t.sy)
+                        }
+                        if (ev == null) continue
+
+                        val slop = 9f * dens
                         for (c in ev.changes) {
                             if (c.pressed && !c.previousPressed) {
                                 val p: Offset = c.position
@@ -257,25 +309,59 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 val qy = p.y - (if (left) stNow.lDy else stNow.rDy) * dens
                                 val i = rects.indexOfFirst { it.contains(qx, qy) }
                                 if (i >= 0) {
-                                    active[c.id] = i
-                                    pressed.add(i)
                                     val r = rects[i]
                                     ui.buzz()
-                                    when {
-                                        r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
-                                        KeyCalib.running ->
-                                            KeyCalib.onKey(r.code, p.x, p.y, rects, dens, half, stNow, updateNow)
-                                        else -> Keys.down(r.code)
+                                    pressed.add(i)
+                                    if (fusion && r.zone && !KeyCalib.running) {
+                                        ts[c.id] = Touch(i, p.x, p.y, now, PENDING)
+                                    } else {
+                                        ts[c.id] = Touch(i, p.x, p.y, now, NOW)
+                                        press(r, p.x, p.y)
                                     }
                                 }
                                 c.consume()
-                            } else if (!c.pressed && c.previousPressed) {
-                                val i = active.remove(c.id)
-                                if (i != null) {
-                                    pressed.remove(i)
-                                    val r = rects[i]
-                                    if (r.kind == KeyLayout.KEY && !KeyCalib.running) Keys.up(r.code)
+                            } else if (c.pressed) {
+                                val t = ts[c.id] ?: continue
+                                if (t.mode == PENDING &&
+                                    hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
+                                    t.mode = PAD
+                                    pressed.remove(t.i)
+                                    padActive = true
                                 }
+                                if (t.mode == PAD) {
+                                    val dx = c.position.x - c.previousPosition.x
+                                    val dy = c.position.y - c.previousPosition.y
+                                    val pads = ts.values.count { it.mode == PAD }
+                                    if (pads >= 2) {
+                                        // 2本指：スクロール（指それぞれの動きの平均）
+                                        accS += dy / dens * stNow.scrollSpeed / pads
+                                        val stepDp = 12f
+                                        val steps = (accS / stepDp).toInt()
+                                        if (steps != 0) {
+                                            accS -= steps * stepDp
+                                            Keys.scroll(if (stNow.scrollInvert) steps else -steps)
+                                        }
+                                    } else {
+                                        accX += dx / dens * stNow.pointerSpeed
+                                        accY += dy / dens * stNow.pointerSpeed
+                                        val ix = accX.toInt(); val iy = accY.toInt()
+                                        accX -= ix; accY -= iy
+                                        Keys.move(ix, iy)
+                                    }
+                                }
+                                c.consume()
+                            } else if (c.previousPressed) {
+                                val t = ts.remove(c.id)
+                                if (t != null) {
+                                    pressed.remove(t.i)
+                                    val r = rects[t.i]
+                                    when (t.mode) {
+                                        PENDING -> { press(r, t.sx, t.sy); release(r) }   // タップ → キーを打つ
+                                        HELD, NOW -> release(r)
+                                        else -> {}
+                                    }
+                                }
+                                if (ts.values.none { it.mode == PAD }) padActive = false
                                 c.consume()
                             }
                         }
@@ -283,18 +369,31 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
         ) {
+            // フュージョンの範囲（なぞっている間だけ、枠を出す）
+            if (st.fusion && padActive && zoneBottom > zoneTop) {
+                Box(
+                    Modifier.offset { IntOffset(0, zoneTop.roundToInt()) }
+                        .size((W / dens).dp, ((zoneBottom - zoneTop) / dens).dp)
+                        .border(2.dp, ui.accent, RoundedCornerShape(10.dp))
+                )
+            }
             rects.forEachIndexed { i, r ->
                 val isDown = i in pressed
                 val modState = if (r.kind == KeyLayout.MOD) (Keys.mods[r.code] ?: Keys.OFF) else Keys.OFF
                 val on = isDown || modState != Keys.OFF
                 val label = if (shift && r.shifted.isNotEmpty()) r.shifted else r.label
+                val base = when (r.kind) {
+                    KeyLayout.MOD -> ui.area
+                    KeyLayout.CLICK -> ui.accent.copy(alpha = 0.35f)
+                    else -> ui.raised
+                }
                 Box(
                     Modifier
                         .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                         .size((r.w / dens).dp, (r.h / dens).dp)
                         .padding(2.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(if (on) ui.accent else if (r.kind == KeyLayout.MOD) ui.area else ui.raised)
+                        .background(if (on) ui.accent else base)
                         .then(if (modState == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(6.dp)) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -308,13 +407,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
+    fun wOf(d: KeyLayout.Def) = if (d.kind == KeyLayout.GAP || d.kind == KeyLayout.CLICK) gapW else d.w
     rows.forEachIndexed { ri, row ->
         val h = rowH[ri]
-        val sum = row.sumOf { (if (it.kind == KeyLayout.GAP) gapW else it.w).toDouble() }.toFloat()
+        val sum = row.sumOf { wOf(it).toDouble() }.toFloat()
         val unit = W / sum
         var x = 0f
         for (d in row) {
-            val w = (if (d.kind == KeyLayout.GAP) gapW else d.w) * unit
+            val w = wOf(d) * unit
             when (d.kind) {
                 KeyLayout.GAP -> {}
                 KeyLayout.ARROWS -> {
@@ -324,7 +424,8 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, x + t, y + h / 2, t, h / 2))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, x + 2 * t, y, t, h))
                 }
-                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, x, y, w, h))
+                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, x, y, w, h,
+                    zone = ri in 2..4 && d.kind == KeyLayout.KEY))
             }
             x += w
         }
