@@ -1,4 +1,4 @@
-# 鍵（仮）— Galaxy を iPad のキーボード＋トラックパッドにする
+# Duo — Galaxy を iPad のキーボード＋トラックパッドにする
 
 Android 9 以降の Bluetooth HID Device 機能で、Galaxy を「Bluetoothキーボード＋マウス」として iPad につなぎます。iPad 側にアプリは不要です。
 

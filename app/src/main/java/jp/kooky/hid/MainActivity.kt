@@ -280,7 +280,7 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 }
             }
         } else {
-            T("鍵", ui.style(21, ui.c.onNav, true))
+            T("Duo", ui.style(21, ui.c.onNav, true))
             Spacer(Modifier.width(12.dp))
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).clickable { onStatus() }
@@ -666,7 +666,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。＋を押したまま少し待ってからなぞるとドラッグできます。配列は、iPadが鍵をどちらの配列として受け取っているかに合わせます。")
+                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。＋を押したまま少し待ってからなぞるとドラッグできます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {

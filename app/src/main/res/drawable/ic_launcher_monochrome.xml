@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- テーマアイコン用（1色）：左右2枚の板 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:pathData="M31,34H45A7,7 0,0 1,52,41V67A7,7 0,0 1,45,74H31A7,7 0,0 1,24,67V41A7,7 0,0 1,31,34Z" />
+    <path android:fillColor="#FF000000" android:pathData="M63,34H77A7,7 0,0 1,84,41V67A7,7 0,0 1,77,74H63A7,7 0,0 1,56,67V41A7,7 0,0 1,63,34Z" />
+</vector>
