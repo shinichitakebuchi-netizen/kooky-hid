@@ -13,6 +13,10 @@ data class Settings(
     val scrollInvert: Boolean = false,      // スクロールの向きを逆にする
     val jis: Boolean = false,               // iPad側のキーボード配列（false=US / true=JIS）
     val vibrate: Boolean = true,
+    // ── キーボードの調整（精度テストで決まる。dp。触れた場所からこの分だけずらして判定する） ──
+    val gapW: Float = 1.2f,                 // 真ん中のすき間（キー何個分か）
+    val lDx: Int = 0, val lDy: Int = 0,     // 左手側
+    val rDx: Int = 0, val rDy: Int = 0,     // 右手側
 ) {
     fun save(p: SharedPreferences) {
         p.edit()
@@ -20,6 +24,8 @@ data class Settings(
             .putFloat("pointerSpeed", pointerSpeed).putFloat("scrollSpeed", scrollSpeed)
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
+            .putFloat("gapW", gapW)
+            .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
 
@@ -37,6 +43,9 @@ data class Settings(
                 scrollInvert = p.getBoolean("scrollInvert", d.scrollInvert),
                 jis = p.getBoolean("jis", d.jis),
                 vibrate = p.getBoolean("vibrate", d.vibrate),
+                gapW = p.getFloat("gapW", d.gapW),
+                lDx = p.getInt("lDx", 0), lDy = p.getInt("lDy", 0),
+                rDx = p.getInt("rDx", 0), rDy = p.getInt("rDy", 0),
             )
         }
     }

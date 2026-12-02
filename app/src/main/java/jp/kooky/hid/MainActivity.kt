@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
 
 // ───────────────────────── 画面 ─────────────────────────
 
-private class Ui(val p: Theme.Pal, val font: FontFamily, val buzz: () -> Unit) {
+internal class Ui(val p: Theme.Pal, val font: FontFamily, val buzz: () -> Unit) {
     val bg = Color(p.bg)
     val text = Color(p.text)
     val sub = Color(p.sub)
@@ -158,7 +158,7 @@ private class Ui(val p: Theme.Pal, val font: FontFamily, val buzz: () -> Unit) {
 }
 
 @Composable
-private fun T(s: String, style: TextStyle, modifier: Modifier = Modifier) {
+internal fun T(s: String, style: TextStyle, modifier: Modifier = Modifier) {
     androidx.compose.foundation.text.BasicText(s, modifier, style = style)
 }
 
@@ -191,12 +191,13 @@ private fun App(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     0 -> PadTab(ui, st, wide)
-                    else -> KeysTab(ui, st, wide)
+                    else -> KeysTab(ui, st, update, wide)
                 }
             }
         }
         if (showDevices) DevicesSheet(ui, askDiscoverable) { showDevices = false }
-        if (showSettings) SettingsScreen(ui, st, update, openReleases) { showSettings = false }
+        if (showSettings) SettingsScreen(ui, st, update, openReleases,
+            startTest = { showSettings = false; tab = 1; KeyCalib.start() }) { showSettings = false }
     }
 }
 
@@ -275,7 +276,7 @@ private fun ConnectPanel(
 }
 
 @Composable
-private fun Btn(ui: Ui, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Btn(ui: Ui, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, ui.accent, RoundedCornerShape(10.dp))
             .clickable { onClick() }.padding(vertical = 11.dp),
@@ -498,62 +499,6 @@ private fun Trackpad(ui: Ui, st: Settings, modifier: Modifier) {
 }
 
 // ── キータブ：キーボード ──
-@Composable
-private fun KeysTab(ui: Ui, st: Settings, wide: Boolean) {
-    val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
-    val rows = remember(st.jis) { KeyLayout.rows(st.jis) }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp),
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        rows.forEachIndexed { i, row ->
-            val top = i == 0
-            val rm = when {
-                wide -> Modifier.fillMaxWidth().weight(if (top) 0.8f else 1f)
-                top -> Modifier.fillMaxWidth().height(36.dp)
-                else -> Modifier.fillMaxWidth().height(48.dp)
-            }
-            Row(rm) {
-                row.forEach { k -> LayoutKey(ui, k, shift) }
-            }
-        }
-        if (!wide) Spacer(Modifier.height(4.dp))
-    }
-}
-
-@Composable
-private fun RowScope.LayoutKey(ui: Ui, k: KeyLayout.Def, shift: Boolean) {
-    val m = Modifier.weight(k.w).fillMaxHeight()
-    when (k.kind) {
-        KeyLayout.MOD -> {
-            val s = Keys.mods[k.code] ?: Keys.OFF
-            Box(
-                m.padding(2.dp).clip(RoundedCornerShape(6.dp))
-                    .background(if (s == Keys.OFF) ui.area else ui.accent)
-                    .then(if (s == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(6.dp)) else Modifier)
-                    .clickable { ui.buzz(); Keys.tapMod(k.code) },
-                contentAlignment = Alignment.Center,
-            ) { T(k.label, ui.style(12, if (s == Keys.OFF) ui.text else ui.bg, s != Keys.OFF)) }
-        }
-        KeyLayout.GAP -> Spacer(m)
-        KeyLayout.ARROWS -> {
-            // 矢印：← と → の間に ↑↓ を上下に重ねる（一般的な逆T字）
-            Row(m) {
-                HoldBox(ui, "←", Modifier.weight(1f).fillMaxHeight(), 14, { Keys.down(HidKeys.LEFT) }, { Keys.up(HidKeys.LEFT) })
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    HoldBox(ui, "↑", Modifier.fillMaxWidth().weight(1f), 11, { Keys.down(HidKeys.UP) }, { Keys.up(HidKeys.UP) })
-                    HoldBox(ui, "↓", Modifier.fillMaxWidth().weight(1f), 11, { Keys.down(HidKeys.DOWN) }, { Keys.up(HidKeys.DOWN) })
-                }
-                HoldBox(ui, "→", Modifier.weight(1f).fillMaxHeight(), 14, { Keys.down(HidKeys.RIGHT) }, { Keys.up(HidKeys.RIGHT) })
-            }
-        }
-        else -> {
-            val label = if (shift && k.shifted.isNotEmpty()) k.shifted else k.label
-            HoldBox(ui, label, m, if (label.length > 1) 11 else 15, { Keys.down(k.code) }, { Keys.up(k.code) })
-        }
-    }
-}
-
 // ── 接続先 ──
 @Composable
 private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit) {
@@ -593,7 +538,7 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
 
 // ── 設定 ──
 @Composable
-private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, openReleases: () -> Unit, close: () -> Unit) {
+private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, openReleases: () -> Unit, startTest: () -> Unit, close: () -> Unit) {
   // 下の画面のキーに触れないよう、タップをここで受け止める
   Box(Modifier.fillMaxSize().background(ui.bg).pointerInput(Unit) { detectTapGestures { } }) {
     Column(
@@ -610,6 +555,15 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
             Choice(ui, "US", !st.jis) { update(st.copy(jis = false)) }
             Choice(ui, "JIS", st.jis) { update(st.copy(jis = true)) }
         }
+
+        Section(ui, "キーボードの調整")
+        Note(ui, "綴と同じ精度テストです。お手本の文を「キー」タブで打つと、押す位置のずれを左手・右手それぞれ調べて、キーの判定位置を自動で合わせます。テスト中はiPadに送りません。")
+        T("今の調整：左手 左右${signed(st.lDx)}・上下${signed(st.lDy)}dp ／ 右手 左右${signed(st.rDx)}・上下${signed(st.rDy)}dp",
+            ui.style(13, ui.sub), Modifier.padding(vertical = 6.dp))
+        Btn(ui, "精度テストをはじめる", Modifier.fillMaxWidth(), startTest)
+        Spacer(Modifier.height(8.dp))
+        Btn(ui, "調整値を初期に戻す", Modifier.fillMaxWidth()) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
+        SliderRow(ui, "真ん中のすき間", st.gapW, 0f..3f) { update(st.copy(gapW = it)) }
 
         Section(ui, "トラックパッド")
         SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
@@ -727,3 +681,5 @@ private fun AccentPicker(ui: Ui, current: Int, onPick: (Int) -> Unit) {
         T(Theme.PICK_NAMES.getOrElse(current) { "" }, ui.style(12, ui.sub), Modifier.padding(start = 4.dp, top = 2.dp))
     }
 }
+
+internal fun signed(v: Int) = if (v > 0) "+$v" else "$v"
