@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
@@ -99,6 +100,10 @@ class MainActivity : ComponentActivity() {
             val light = remember(st.theme, tick) { Theme.isLight(st.theme) }
             val p = Theme.palette(light, st.accent)
             SideEffect {
+                // 縦横はアプリの中のボタンで決める（端末の自動回転がオフでも横にできる）
+                val want = if (st.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                if (requestedOrientation != want) requestedOrientation = want
                 val c = WindowCompat.getInsetsController(window, window.decorView)
                 c.isAppearanceLightStatusBars = light
                 c.isAppearanceLightNavigationBars = light
@@ -182,7 +187,8 @@ private fun App(
 
     Box(Modifier.fillMaxSize().background(ui.bg).systemBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(ui, wide, tab, { tab = it }, onStatus = { showDevices = true }, onSettings = { showSettings = true })
+            TopBar(ui, wide, tab, { tab = it }, onStatus = { showDevices = true }, onSettings = { showSettings = true },
+                onRotate = { update(st.copy(landscape = !st.landscape)) })
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
@@ -202,7 +208,7 @@ private fun App(
 }
 
 @Composable
-private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStatus: () -> Unit, onSettings: () -> Unit) {
+private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit) {
     // 高さは固定（打った文字が出ても、下のキーボードの大きさが変わらないように）
     Row(
         Modifier.fillMaxWidth().height(if (wide) 44.dp else 56.dp).padding(horizontal = 16.dp),
@@ -245,6 +251,9 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
             }
         }
         if (wide) Box(Modifier.padding(start = 8.dp).width(220.dp)) { Tabs(ui, tab, onTab) }
+        // 縦横の切り替え（押すと、今と反対の向きになる）
+        T(if (wide) "⟲ 縦" else "⟳ 横", ui.style(15, ui.accent),
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.buzz(); onRotate() }.padding(8.dp))
         T("設定", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(8.dp))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))

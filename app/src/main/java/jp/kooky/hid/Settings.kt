@@ -15,7 +15,8 @@ data class Settings(
     val vibrate: Boolean = true,
     // ── キーボードの調整（精度テストで決まる。dp。触れた場所からこの分だけずらして判定する） ──
     val gapW: Float = 1.2f,
-    val fusion: Boolean = true,             // 文字の3段をなぞるとトラックパッド                 // 真ん中のすき間（キー何個分か）
+    val fusion: Boolean = true,
+    val landscape: Boolean = false,         // このアプリだけ横向きにする（端末の自動回転とは別）             // 文字の3段をなぞるとトラックパッド                 // 真ん中のすき間（キー何個分か）
     val lDx: Int = 0, val lDy: Int = 0,     // 左手側
     val rDx: Int = 0, val rDy: Int = 0,     // 右手側
 ) {
@@ -25,7 +26,7 @@ data class Settings(
             .putFloat("pointerSpeed", pointerSpeed).putFloat("scrollSpeed", scrollSpeed)
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
-            .putFloat("gapW", gapW).putBoolean("fusion", fusion)
+            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putBoolean("landscape", landscape)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
@@ -46,6 +47,7 @@ data class Settings(
                 vibrate = p.getBoolean("vibrate", d.vibrate),
                 gapW = p.getFloat("gapW", d.gapW).coerceAtLeast(0.6f),
                 fusion = p.getBoolean("fusion", d.fusion),
+                landscape = p.getBoolean("landscape", d.landscape),
                 lDx = p.getInt("lDx", 0), lDy = p.getInt("lDy", 0),
                 rDx = p.getInt("rDx", 0), rDy = p.getInt("rDy", 0),
             )
