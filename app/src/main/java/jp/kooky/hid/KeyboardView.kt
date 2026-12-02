@@ -244,6 +244,7 @@ private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
 private const val HOLD_MS = 380L
 
 private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
+    var r: KRect? = null   // 触れたキー（記号の面に切り替わっても、離すときに同じキーとして扱う）
     var noPad = false   // 速く打っている途中なので、動いてもトラックパッドにしない
     var drag = false    // 真ん中のパッド：タップしてすぐもう一度触れた → 押したままドラッグ
     var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
@@ -271,6 +272,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     val pressed = remember { mutableStateListOf<Int>() }
     var padActive by remember { mutableStateOf(false) }
     var symbols by remember { mutableStateOf(false) }   // 「記号」の面
+    var symLock by remember { mutableStateOf(false) }   // 記号の面を固定中（ダブルタップ）
+    var symOneShot by remember { mutableStateOf(false) } // 記号キーを1回タップ → 次の1文字だけ記号
     val stNow by rememberUpdatedState(st)
     val updateNow by rememberUpdatedState(update)
 
@@ -285,6 +288,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
         val rects = remember(st.jis, symbols, W, H, wide, st.split, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
         val half = W / 2
+        val rectsNow by rememberUpdatedState(rects)
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
         val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
 
@@ -293,14 +297,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
                 r.kind == KeyLayout.FN -> Keys.tapFn()
                 r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
-                r.kind == KeyLayout.LAYER -> symbols = !symbols
+                r.kind == KeyLayout.LAYER -> symbols = true   // 押している間は記号（離したときの動きは下で決める）
                 r.kind == KeyLayout.SYM -> {
                     if (!KeyCalib.running) {
                         Keys.recordLabel(r.label)
                         Keys.combo(if (r.sh) HidKeys.SHIFT else 0, r.code)
                     }
                 }
-                KeyCalib.running -> KeyCalib.onKey(code, x, y, rects, dens, half, stNow, updateNow)
+                KeyCalib.running -> KeyCalib.onKey(code, x, y, rectsNow, dens, half, stNow, updateNow)
                 else -> Keys.down(code)
             }
         }
@@ -313,7 +317,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         }
 
         Box(
-            Modifier.fillMaxSize().pointerInput(rects, st.fusion) {
+            // rects が変わっても（記号の面への切り替えなど）、押している指の追跡は続ける
+            Modifier.fillMaxSize().pointerInput(st.fusion, W) {
                 val fusion = st.fusion
                 // 画面の作り直しなどで途中で止まっても、押しっぱなしが iPad に残らないように必ず全部離す
                 try { awaitPointerEventScope {
@@ -321,6 +326,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     var accX = 0f; var accY = 0f; var accS = 0f
                     var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
                     var lastPadTap = 0L   // 真ん中のパッドを最後にタップした時刻（すぐ触れ直すとドラッグ）
+                    var lastLayerTap = 0L // 記号キーを最後にタップした時刻（すぐもう一度で固定）
+                    var layerUsed = false // 記号キーを押している間に、ほかのキーを打った
                     while (true) {
                         val deadline = ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.minOfOrNull { it.t0 + HOLD_MS }
                         val ev = if (deadline != null) {
@@ -332,7 +339,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         val now = SystemClock.uptimeMillis()
                         for (t in ts.values) if (t.mode == PENDING && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD
-                            press(rects[t.i], t.code, t.sx, t.sy)
+                            press(t.r!!, t.code, t.sx, t.sy)
                         } else if (t.mode == AP_WAIT && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD          // 矢印パッドの長押し：押しっぱなし（iPadが連続で動かす）
                             Keys.down(t.code)
@@ -346,29 +353,32 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 val left = p.x < half
                                 val qx = p.x - (if (left) stNow.lDx else stNow.rDx) * dens
                                 val qy = p.y - (if (left) stNow.lDy else stNow.rDy) * dens
-                                val i = rects.indexOfFirst { it.contains(qx, qy) }
+                                val rs = rectsNow
+                                val i = rs.indexOfFirst { it.contains(qx, qy) }
                                 if (i >= 0) {
-                                    val r = rects[i]
+                                    val r = rs[i]
+                                    if (r.kind != KeyLayout.LAYER && ts.values.any { it.r?.kind == KeyLayout.LAYER }) layerUsed = true
+                                    if (r.kind == KeyLayout.LAYER) layerUsed = false
                                     // fn のときは F1〜F12・del・home などに変わる
                                     val code = if (Keys.fn != Keys.OFF && r.fnCode != 0) r.fnCode else r.code
                                     ui.buzz()
                                     pressed.add(i)
                                     if (r.kind == KeyLayout.PADAREA) {
                                         pressed.remove(i)
-                                        val t = Touch(i, p.x, p.y, now, PAD, 0)
+                                        val t = Touch(i, p.x, p.y, now, PAD, 0).also { it.r = r }
                                         if (now - lastPadTap < 350) { t.drag = true; Keys.buttonDown(1) }
                                         ts[c.id] = t
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
-                                        ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
+                                        ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy)).also { it.r = r }
                                     } else if ((fusion || stNow.split) && r.zone && !KeyCalib.running) {
-                                        val t = Touch(i, p.x, p.y, now, PENDING, code)
+                                        val t = Touch(i, p.x, p.y, now, PENDING, code).also { it.r = r }
                                         // 直前にキーを打ったばかり、またはほかの指がキーに触れている → 打っている途中とみなす
                                         t.noPad = now - lastKey < (stNow.padGuard * 1000).toLong() ||
                                             ts.values.any { it.mode == PENDING || it.mode == HELD }
                                         ts[c.id] = t
                                     } else {
-                                        ts[c.id] = Touch(i, p.x, p.y, now, NOW, code)
+                                        ts[c.id] = Touch(i, p.x, p.y, now, NOW, code).also { it.r = r }
                                         press(r, code, p.x, p.y)
                                         if (r.kind == KeyLayout.KEY) lastKey = now
                                     }
@@ -426,9 +436,22 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 c.consume()
                             } else if (c.previousPressed) {
                                 val t = ts.remove(c.id)
-                                if (t != null) {
+                                if (t != null && t.r != null) {
                                     pressed.remove(t.i)
-                                    val r = rects[t.i]
+                                    val r = t.r!!
+                                    // 記号キー：押している間だけ記号。さっとタップ → 次の1文字だけ、すぐもう一度タップ → 固定
+                                    if (r.kind == KeyLayout.LAYER) {
+                                        val quick = now - t.t0 < 250 && !layerUsed
+                                        if (symLock) {
+                                            if (quick) { symLock = false; symbols = false }
+                                        } else if (quick) {
+                                            if (now - lastLayerTap < 350) { symLock = true; symOneShot = false; symbols = true }
+                                            else { symOneShot = true; symbols = true }
+                                            lastLayerTap = now
+                                        } else { symbols = false; symOneShot = false }
+                                    } else if (symOneShot && !symLock && (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM)) {
+                                        symOneShot = false; symbols = false
+                                    }
                                     // 真ん中のパッドを、動かさずに軽くタップ → クリック
                                     if (r.kind == KeyLayout.PADAREA) {
                                         if (t.drag) Keys.buttonUp(1)
@@ -498,6 +521,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val modState = when (r.kind) {
                     KeyLayout.MOD -> Keys.mods[r.code] ?: Keys.OFF
                     KeyLayout.FN -> Keys.fn
+                    KeyLayout.LAYER -> if (symLock) Keys.LOCK else if (symbols) Keys.ONCE else Keys.OFF
                     else -> Keys.OFF
                 }
                 val on = isDown || modState != Keys.OFF
