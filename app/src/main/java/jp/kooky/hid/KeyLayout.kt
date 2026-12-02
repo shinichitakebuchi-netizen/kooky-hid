@@ -46,12 +46,14 @@ object KeyLayout {
     private val bigEnter = Def("⏎", HidKeys.ENTER, 2f, tall = true)
     private val underEnter = gapOf(2f)   // ⏎ が下にのびてくる場所
 
-    // 一番下の段：スペースは左右の親指に1つずつ、真ん中の●はクリック
+    // L の右（⏎ の左）のすき間に置くクリック
+    private val click = Def("●", 0, 0.75f, kind = CLICK)
+
+    // 一番下の段：スペースは左右の親指に1つずつ
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1.1f),
-        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 1.9f),
-        Def("●", 0, 0.9f, kind = CLICK),
-        k("space", HidKeys.SPACE, w = 1.9f), k("かな", HidKeys.KANA, w = 1.1f),
+        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.35f),
+        k("space", HidKeys.SPACE, w = 2.35f), k("かな", HidKeys.KANA, w = 1.1f),
         Def("fn", 0, 1f, kind = FN),
         Def("", 0, 2.5f, kind = ARROWS),
     )
@@ -69,7 +71,7 @@ object KeyLayout {
 
     private fun lettersRows(): List<List<Def>> = listOf(
         listOf(tab) + letters("qwertyuiop") + bigEnter,
-        listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfghjkl") + gapOf(0.75f) + underEnter,
+        listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfghjkl") + click + underEnter,
         listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
             listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), mod("⇧", HidKeys.SHIFT, 2.25f)),
     )
@@ -89,7 +91,7 @@ object KeyLayout {
         listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
-        ) + gapOf(0.75f) + underEnter,
+        ) + click + underEnter,
     )
 
     // ── JIS配列 ──
@@ -107,7 +109,7 @@ object KeyLayout {
         listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
-        ) + gapOf(0.75f) + underEnter,
+        ) + click + underEnter,
     )
 
     /** 5段：数字（記号）・Q段・A段・Z段・一番下 */

@@ -444,9 +444,9 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
         var x = 0f
         for (d in row) {
             val w = wOf(d) * unit
-            when (d.kind) {
-                KeyLayout.GAP -> {}
-                KeyLayout.ARROWS -> {
+            when {
+                d.kind == KeyLayout.GAP -> {}
+                d.kind == KeyLayout.ARROWS -> {
                     val t = w / 3
                     // fn のときは home / pg↑ / pg↓ / end（参考にしたキーボードと同じ）
                     out.add(KRect(HidKeys.LEFT, "←", "", KeyLayout.KEY, false, x, y, t, h, fnCode = HidKeys.HOME, fnLabel = "home"))
@@ -454,8 +454,12 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + h / 2, t, h / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, h, fnCode = HidKeys.END, fnLabel = "end"))
                 }
-                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w,
-                    if (d.tall && ri + 1 < rowH.size) h + rowH[ri + 1] else h,
+                // 縦2段の ⏎ は、上の段の上側 35% をあけて始める（すぐ上の ⌫ と押し間違えないように）
+                d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.35f, w,
+                    h * 0.65f + rowH[ri + 1],
+                    zone = ri in 1..3 && d.kind == KeyLayout.KEY,
+                    fnCode = d.fnCode, fnLabel = d.fnLabel))
+                else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
                     zone = ri in 1..3 && d.kind == KeyLayout.KEY,
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
             }
