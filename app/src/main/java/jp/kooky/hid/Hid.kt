@@ -14,7 +14,9 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.bluetooth.BluetoothHidDeviceAppQosSettings
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Galaxy を「Bluetoothキーボード＋マウス」として iPad につなぐ部分。
@@ -43,7 +45,7 @@ object Hid {
     private var host: BluetoothDevice? = null
     private var registered = false
     private var proxyRequested = false
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     // ── HIDの説明書（ホストに「キーボードとマウスです」と伝える内容） ──
@@ -130,7 +132,15 @@ object Hid {
             "Kooky Keys", "Keyboard and Trackpad", "Kooky",
             BluetoothHidDevice.SUBCLASS1_COMBO, DESCRIPTOR,
         )
-        val ok = try { h.registerApp(sdp, null, null, io, callback) } catch (e: Exception) { false }
+        // 遅延を減らすため、送信の間隔を短めにお願いする（QoS）。だめなら指定なしで登録し直す
+        val qos = try {
+            BluetoothHidDeviceAppQosSettings(
+                BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT, 800, 9, 0, 11250,
+                BluetoothHidDeviceAppQosSettings.MAX,
+            )
+        } catch (_: Exception) { null }
+        var ok = try { h.registerApp(sdp, null, qos, io, callback) } catch (e: Exception) { false }
+        if (!ok && qos != null) ok = try { h.registerApp(sdp, null, null, io, callback) } catch (e: Exception) { false }
         if (!ok) {
             status = Status.UNSUPPORTED
             message = "キーボードとして登録できませんでした（ほかのキーボード化アプリが動いていたら止めてください）"
@@ -253,13 +263,42 @@ object Hid {
         send(ID_KEYBOARD, b)
     }
 
+    // ── マウスはまとめて送る（遅延・押しっぱなし対策） ──
+    // 指の動きのたびに送ると、送信待ちがたまって遅れ、クリックを離す信号も遅れて「長押し」になってしまう。
+    // そこで動きは約8msごとにまとめて1回だけ送り、ボタンが変わったときはすぐ送る。
+    private val mLock = Any()
+    private var mButtons = 0
+    private var pdx = 0; private var pdy = 0; private var pw = 0; private var ph = 0
+    private var flushScheduled = false
+    private const val FLUSH_MS = 8L
+
     /** マウス：ボタン・横・縦・ホイール（縦スクロール）・パン（横スクロール） */
     fun mouse(buttons: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
-        var x = dx; var y = dy; var w = wheel; var h = pan
+        synchronized(mLock) {
+            pdx += dx; pdy += dy; pw += wheel; ph += pan
+            if (buttons != mButtons) {
+                mButtons = buttons
+                flushLocked(force = true)       // ボタンの変化はすぐ送る
+                return
+            }
+            if (!flushScheduled) {
+                flushScheduled = true
+                try {
+                    io.schedule({ synchronized(mLock) { flushScheduled = false; flushLocked(force = false) } }, FLUSH_MS, TimeUnit.MILLISECONDS)
+                } catch (_: Exception) { flushScheduled = false }
+            }
+        }
+    }
+
+    private fun flushLocked(force: Boolean) {
+        var x = pdx; var y = pdy; var w = pw; var h = ph
+        pdx = 0; pdy = 0; pw = 0; ph = 0
+        if (!force && x == 0 && y == 0 && w == 0 && h == 0) return
+        val b = mButtons
         do {
             val sx = x.coerceIn(-127, 127); val sy = y.coerceIn(-127, 127)
             val sw = w.coerceIn(-127, 127); val sh = h.coerceIn(-127, 127)
-            send(ID_MOUSE, byteArrayOf(buttons.toByte(), sx.toByte(), sy.toByte(), sw.toByte(), sh.toByte()))
+            send(ID_MOUSE, byteArrayOf(b.toByte(), sx.toByte(), sy.toByte(), sw.toByte(), sh.toByte()))
             x -= sx; y -= sy; w -= sw; h -= sh
         } while (x != 0 || y != 0 || w != 0 || h != 0)
     }
