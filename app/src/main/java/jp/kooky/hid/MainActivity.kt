@@ -205,7 +205,7 @@ private fun App(
 
     Box(Modifier.fillMaxSize().background(ui.bg).systemBarsPadding()) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(ui, wide, tab, { tab = it }, showTyped = !st.split, onStatus = { showDevices = true }, onSettings = { showSettings = true },
+            TopBar(ui, wide, tab, { tab = it }, showTyped = true, onStatus = { showDevices = true }, onSettings = { showSettings = true },
                 onRotate = { update(st.copy(landscape = !st.landscape)) })
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
@@ -242,7 +242,7 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
             // キータブでは、上の帯にショートカット（すべて選択・コピーなど）も並べる
             // 分けたときは、打った文字は真ん中のすき間に出すので、上の帯はショートカットだけにする
             if (tab == 1) {
-                Box(Modifier.weight(if (showTyped) 1.3f else 1f)) { ShortcutRow(ui) }
+                ShortcutRow(ui, short = true)
                 Spacer(Modifier.width(6.dp))
             }
             if (showTyped) Row(
@@ -444,8 +444,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.NavRows(
 }
 
 @Composable
-private fun ShortcutRow(ui: Ui) {
-    val items = listOf(
+private fun ShortcutRow(ui: Ui, short: Boolean = false) {
+    val all = listOf(
         "すべて選択" to (HidKeys.CMD to HidKeys.letter('a')),
         "コピー" to (HidKeys.CMD to HidKeys.letter('c')),
         "貼り付け" to (HidKeys.CMD to HidKeys.letter('v')),
@@ -457,7 +457,9 @@ private fun ShortcutRow(ui: Ui) {
         "入力切替" to (HidKeys.CTRL to HidKeys.SPACE),
         "アプリ切替" to (HidKeys.CMD to HidKeys.TAB),
     )
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp)) {
+    // 上の帯では「すべて選択・コピー・貼り付け」の3つだけ
+    val items = if (short) all.take(3) else all
+    Row((if (short) Modifier else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
         items.forEach { (label, k) ->
             Box(
                 Modifier.padding(3.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, ui.line, RoundedCornerShape(16.dp))

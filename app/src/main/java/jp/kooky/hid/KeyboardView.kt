@@ -371,7 +371,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy)).also { it.r = r }
-                                    } else if ((fusion || stNow.split) && r.zone && !KeyCalib.running) {
+                                    } else if (fusion && r.zone && !KeyCalib.running) {
                                         val t = Touch(i, p.x, p.y, now, PENDING, code).also { it.r = r }
                                         // 直前にキーを打ったばかり、またはほかの指がキーに触れている → 打っている途中とみなす
                                         t.noPad = now - lastKey < (stNow.padGuard * 1000).toLong() ||
@@ -480,8 +480,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
         ) {
-            // 分けたとき：真ん中のすき間に、打った文字（ひらがな）を出す
-            if (st.split) {
+            // 打った文字は上の帯に戻した（真ん中には出さない）
+            if (false) {
                 val lefts = rects.filter { it.cx < half && it.y < (rects.maxOfOrNull { r -> r.y } ?: 0f) }
                 val rights = rects.filter { it.cx > half && it.y < (rects.maxOfOrNull { r -> r.y } ?: 0f) }
                 val gl = lefts.maxOfOrNull { it.x + it.w } ?: half
@@ -508,7 +508,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
             // フュージョンの範囲（なぞっている間だけ、枠を出す）
-            if (st.fusion && !st.split && padActive && zoneBottom > zoneTop) {
+            if (st.fusion && padActive && zoneBottom > zoneTop) {
                 Box(
                     Modifier.offset { IntOffset(0, zoneTop.roundToInt()) }
                         .size((W / dens).dp, ((zoneBottom - zoneTop) / dens).dp)
@@ -584,9 +584,8 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
     val split = rows.any { r -> r.any { it.flex } }
     // なぞるとトラックパッドになるキー：分割のときは右下の矢印だけ、ふつうのときは文字の3段
     val arrowCodes = setOf(HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
-    fun zoneOf(ri: Int, d: KeyLayout.Def) =
-        if (split) d.kind == KeyLayout.KEY && d.code in arrowCodes
-        else ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP
+    // （iPadのポインタの出る位置は指定できないので、前と同じくキーボード全体＝文字の3段をなぞってポインタを出す）
+    fun zoneOf(ri: Int, d: KeyLayout.Def) = ri in 1..3 && d.kind == KeyLayout.KEY && d.code !in arrowCodes
     fun leftW(r: List<KeyLayout.Def>) = r.takeWhile { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
     fun rightW(r: List<KeyLayout.Def>) = r.dropWhile { !it.flex }.drop(1).sumOf { it.w.toDouble() }.toFloat()
     val maxL = if (split) rows.maxOf { leftW(it) } else 0f
