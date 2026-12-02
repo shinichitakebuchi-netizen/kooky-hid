@@ -183,30 +183,22 @@ object Keys {
     fun click(b: Int) { buttonDown(b); buttonUp(b) }
 
     // ── 音量ボタンのクリック ──
-    // 物理ボタンは押している時間が長くなりがちで、そのまま「押しっぱなし」を送るとiPadで長押し（メニュー）になる。
-    // そこで押した瞬間に「押して離す」を1回だけ送る（＝ふつうのクリック）。
-    // 押したまま 0.5 秒以上たってからポインタを動かしたときだけ、ボタンを押しっぱなしにしてドラッグにする。
-    private var volDrag = 0
-    private var volT0 = 0L
-    private const val VOL_DRAG_MS = 500L
-
+    // 押した瞬間に「押して離す」を1回だけ送る（＝ふつうのクリック）。押したままにはしない。
+    // （前は「0.5秒押したまま動かすとドラッグ」にしていたが、これが長押しの原因になりうるのでやめた）
     fun volPress(b: Int) {
-        // ⇧ などを押しているとき・ほかのボタンを押しているときは今まで通り。ふつうは Hid.click（離す報告を確実に送る）
-        if (mask() != 0 || buttons != 0 || held.isNotEmpty()) click(b) else Hid.click(b)
-        volDrag = if (b == 1) 1 else 0      // ドラッグは左クリックだけ
-        volT0 = android.os.SystemClock.uptimeMillis()
+        val m = mask()
+        if (m != 0) Hid.keyboard(m, held.toList())   // ⇧＋クリックなど
+        Hid.click(b)
+        if (m != 0) {
+            if (held.isEmpty()) Hid.keyboard(0, emptyList())
+            clearOnce()
+        }
     }
 
-    fun volRelease(b: Int) {
-        if (buttons and b != 0) buttonUp(b)
-        if (volDrag == b) volDrag = 0
-    }
+    fun volRelease(b: Int) {}
 
     fun move(dx: Int, dy: Int) {
         if (dx == 0 && dy == 0) return
-        if (volDrag != 0 && buttons == 0 && android.os.SystemClock.uptimeMillis() - volT0 >= VOL_DRAG_MS) {
-            buttonDown(volDrag)   // 音量＋を押したままなぞった → ドラッグ
-        }
         Hid.mouse(buttons, dx, dy, 0)
     }
     fun scroll(n: Int) { if (n != 0) Hid.mouse(buttons, 0, 0, n) }
