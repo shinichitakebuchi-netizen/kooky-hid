@@ -120,6 +120,23 @@ class MainActivity : ComponentActivity() {
         if (Hid.hasPermission(this)) Hid.start(this) else requestPerms()
     }
 
+    // 音量＋ボタン → ⏎（設定でオンのとき。鍵を開いている間だけ。押している間は iPad 側で連続入力になる）
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP && Settings.load(Settings.prefs(this)).volEnter) {
+            if (event.repeatCount == 0) Keys.down(HidKeys.ENTER)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP && Settings.load(Settings.prefs(this)).volEnter) {
+            Keys.up(HidKeys.ENTER)
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
     override fun onResume() {
         super.onResume()
         if (Hid.hasPermission(this)) Hid.start(this)
@@ -579,6 +596,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
         Btn(ui, "精度テストをはじめる", Modifier.fillMaxWidth(), startTest)
         Spacer(Modifier.height(8.dp))
         Btn(ui, "調整値を初期に戻す", Modifier.fillMaxWidth()) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
+        ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
         ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
         SliderRow(ui, "分けたときの真ん中のすき間（キー何個分）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
         Note(ui, "分けたときは、右下の矢印キーをなぞるとトラックパッド（2本指でスクロール）、タップで矢印。。の右の●がクリックです。")

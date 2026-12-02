@@ -19,7 +19,8 @@ data class Settings(
     val padSlop: Float = 16f,               // これ以上動かしたらトラックパッド（dp）
     val padGuard: Float = 0.5f,             // キーを打ってからこの秒数はトラックパッドにしない
     val landscape: Boolean = false,
-    val split: Boolean = true,              // キーボードを左右に分ける（親指打ち）
+    val split: Boolean = true,
+    val volEnter: Boolean = true,           // 音量＋ボタンを ⏎ にする（鍵を開いている間だけ）              // キーボードを左右に分ける（親指打ち）
     val splitGap: Float = 3f,               // 分割のときの真ん中のすき間（キー何個分か）         // このアプリだけ横向きにする（端末の自動回転とは別）             // 文字の3段をなぞるとトラックパッド                 // 真ん中のすき間（キー何個分か）
     val lDx: Int = 0, val lDy: Int = 0,     // 左手側
     val rDx: Int = 0, val rDy: Int = 0,     // 右手側
@@ -30,7 +31,7 @@ data class Settings(
             .putFloat("pointerSpeed", pointerSpeed).putFloat("scrollSpeed", scrollSpeed)
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
-            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putFloat("splitGap", splitGap)
+            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("volEnter", volEnter).putFloat("splitGap", splitGap)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
@@ -55,6 +56,7 @@ data class Settings(
                 padGuard = p.getFloat("padGuard", d.padGuard),
                 landscape = p.getBoolean("landscape", d.landscape),
                 split = p.getBoolean("split", d.split),
+                volEnter = p.getBoolean("volEnter", d.volEnter),
                 splitGap = p.getFloat("splitGap", d.splitGap),
                 lDx = p.getInt("lDx", 0), lDy = p.getInt("lDy", 0),
                 rDx = p.getInt("rDx", 0), rDy = p.getInt("rDy", 0),
