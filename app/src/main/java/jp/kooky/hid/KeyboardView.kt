@@ -381,7 +381,6 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     } else if (r.kind == KeyLayout.PADAREA) {
                                         pressed.remove(i)
                                         val t = Touch(i, p.x, p.y, now, PAD, 0).also { it.r = r }
-                                        if (now - lastPadTap < 350) { t.drag = true; Keys.buttonDown(1) }
                                         ts[c.id] = t
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
@@ -474,13 +473,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         symOneShot = false; symbols = false
                                     }
                                     // 真ん中のパッドを、動かさずに軽くタップ → クリック
-                                    if (r.kind == KeyLayout.PADAREA) {
-                                        if (t.drag) Keys.buttonUp(1)
-                                        else if (now - t.t0 < 300 && hypot(c.position.x - t.sx, c.position.y - t.sy) < slop) {
-                                            Keys.click(1)
-                                            lastPadTap = now
-                                        }
-                                    }
+                                    // クリックは音量ボタンだけ（真ん中の空白をタップしてもクリックしない）
                                     when (t.mode) {
                                         PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code); lastKey = now }   // タップ → キーを打つ
                                         AP_WAIT -> { Keys.down(t.code); Keys.up(t.code) }                    // 矢印パッドのタップ

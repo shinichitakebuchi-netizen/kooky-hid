@@ -54,7 +54,7 @@ object KeyLayout {
 
     // ⏎ の下：クリック（左側2つ分）と ↑（→ の真上）
     private val underEnterRow = listOf(
-        Def("●", 0, AW * 2, kind = CLICK),
+        gapOf(AW * 2),   // クリックは音量ボタンだけ
         Def("↑", HidKeys.UP, AW, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"),
     )
 
@@ -156,8 +156,9 @@ object KeyLayout {
     ) + bigArrows
 
     private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(PADAREA) +
+        // クリックは音量ボタンだけにしたので ● はなし。↑ は ↓ の真上
         listOf(gapOf(1.25f)) + letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD),
-            Def("●", 0, AR * 2, kind = CLICK), upS.copy(w = AR))
+            gapOf(AR), upS.copy(w = AR), gapOf(AR))
 
     // 右手側（幅 8.5）：数字の段の ⌫ はなくして、⌫ は P の右、⏎ は L の右に横長で
     private val bsQ = backspace.copy(w = 1.5f)
