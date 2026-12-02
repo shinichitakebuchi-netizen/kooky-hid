@@ -54,6 +54,7 @@ internal class KRect(
     val zone: Boolean = false,   // なぞるとトラックパッドになる範囲（文字の3段）
     val fnCode: Int = 0,         // fn のときに送るキー
     val fnLabel: String = "",
+    val mod: Int = 0,            // ショートカットのときに一緒に押す修飾キー
 ) {
     val cx get() = x + w / 2
     val cy get() = y + h / 2
@@ -275,7 +276,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
     val pressed = remember { mutableStateListOf<Int>() }
     var padActive by remember { mutableStateOf(false) }
-    var symbols by remember { mutableStateOf(false) }   // 「記号」の面
+    var layer by remember { mutableStateOf(0) }   // 0 ふつう・1 記号・2 fn（一体型）
     var symLock by remember { mutableStateOf(false) }   // 記号の面を固定中（ダブルタップ）
     var symOneShot by remember { mutableStateOf(false) } // 記号キーを1回タップ → 次の1文字だけ記号
     val stNow by rememberUpdatedState(st)
@@ -284,13 +285,13 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp)) {
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
-        val rows = KeyLayout.rows(st.jis, symbols, st.split)
+        val rows = KeyLayout.rows(st.jis, layer, st.split)
         val rowH: List<Float> = if (wide) {
-            val ws = rows.indices.map { if (it == 0) 0.85f else 1f }
+            val ws = rows.indices.map { if (it == 0 && rows.size > 4) 0.85f else 1f }
             ws.map { it / ws.sum() * H }
         } else rows.indices.map { (if (it == 0) 44f else 50f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
-        val rects = remember(st.jis, symbols, W, H, wide, st.split, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
+        val rects = remember(st.jis, layer, W, H, wide, st.split, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
         val half = W / 2
         val rectsNow by rememberUpdatedState(rects)
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
@@ -301,10 +302,12 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
                 r.kind == KeyLayout.FN -> Keys.tapFn()
                 r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
-                r.kind == KeyLayout.LAYER -> symbols = true   // 押している間は記号（離したときの動きは下で決める）
+                r.kind == KeyLayout.LAYER -> { val l = if (r.code == KeyLayout.L_FN) 2 else 1; if (layer != l) symLock = false; layer = l }   // 押している間は記号（離したときの動きは下で決める）
+                r.kind == KeyLayout.SHORT -> { if (!KeyCalib.running) Keys.combo(r.mod, r.code) }
                 r.kind == KeyLayout.SYM -> {
                     if (!KeyCalib.running) {
-                        Keys.recordLabel(r.label)
+                        val sOn = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
+                        Keys.recordLabel(if (sOn && r.shifted.isNotEmpty()) r.shifted else r.label)
                         Keys.combo(if (r.sh) HidKeys.SHIFT else 0, r.code)
                     }
                 }
@@ -461,16 +464,17 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     val r = t.r!!
                                     // 記号キー：押している間だけ記号。さっとタップ → 次の1文字だけ、すぐもう一度タップ → 固定
                                     if (r.kind == KeyLayout.LAYER) {
+                                        val lay = if (r.code == KeyLayout.L_FN) 2 else 1
                                         val quick = now - t.t0 < 250 && !layerUsed
                                         if (symLock) {
-                                            if (quick) { symLock = false; symbols = false }
+                                            if (quick) { symLock = false; layer = 0 }
                                         } else if (quick) {
-                                            if (now - lastLayerTap < 350) { symLock = true; symOneShot = false; symbols = true }
-                                            else { symOneShot = true; symbols = true }
+                                            if (now - lastLayerTap < 350) { symLock = true; symOneShot = false; layer = lay }
+                                            else { symOneShot = true; layer = lay }
                                             lastLayerTap = now
-                                        } else { symbols = false; symOneShot = false }
-                                    } else if (symOneShot && !symLock && (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM)) {
-                                        symOneShot = false; symbols = false
+                                        } else { layer = 0; symOneShot = false }
+                                    } else if (symOneShot && !symLock && (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM || r.kind == KeyLayout.SHORT)) {
+                                        symOneShot = false; layer = 0
                                     }
                                     // 真ん中のパッドを、動かさずに軽くタップ → クリック
                                     // クリックは音量ボタンだけ（真ん中の空白をタップしてもクリックしない）
@@ -535,14 +539,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val modState = when (r.kind) {
                     KeyLayout.MOD -> Keys.mods[r.code] ?: Keys.OFF
                     KeyLayout.FN -> Keys.fn
-                    KeyLayout.LAYER -> if (symLock) Keys.LOCK else if (symbols) Keys.ONCE else Keys.OFF
+                    KeyLayout.LAYER -> if (layer != (if (r.code == KeyLayout.L_FN) 2 else 1)) Keys.OFF else if (symLock) Keys.LOCK else Keys.ONCE
                     else -> Keys.OFF
                 }
                 val on = isDown || modState != Keys.OFF
                 val fnOn = Keys.fn != Keys.OFF
                 val label = when {
                     fnOn && r.fnLabel.isNotEmpty() -> r.fnLabel
-                    shift && r.kind == KeyLayout.KEY && r.shifted.isNotEmpty() -> r.shifted
+                    shift && (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM) && r.shifted.isNotEmpty() -> r.shifted
                     else -> r.label
                 }
                 // iOS のキーボードと同じ色分け：文字は白いキー、⇧・⌫・⏎ などの機能キーは灰色のキー
@@ -608,7 +612,8 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
     // なぞるとトラックパッドになるキー：分割のときは右下の矢印だけ、ふつうのときは文字の3段
     val arrowCodes = setOf(HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
     // （iPadのポインタの出る位置は指定できないので、前と同じくキーボード全体＝文字の3段をなぞってポインタを出す）
-    fun zoneOf(ri: Int, d: KeyLayout.Def) = ri in 1..3 && d.kind == KeyLayout.KEY && d.code !in arrowCodes
+    val zoneRows = if (rows.size == 4) 0..2 else 1..3
+    fun zoneOf(ri: Int, d: KeyLayout.Def) = ri in zoneRows && d.kind == KeyLayout.KEY && d.code !in arrowCodes
     fun leftW(r: List<KeyLayout.Def>) = r.takeWhile { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
     fun rightW(r: List<KeyLayout.Def>) = r.dropWhile { !it.flex }.drop(1).sumOf { it.w.toDouble() }.toFloat()
     val maxL = if (split) rows.maxOf { leftW(it) } else 0f
@@ -648,7 +653,7 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
                     zone = zoneOf(ri, d),
-                    fnCode = d.fnCode, fnLabel = d.fnLabel))
+                    fnCode = d.fnCode, fnLabel = d.fnLabel, mod = d.mod))
             }
             x += w
         }

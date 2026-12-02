@@ -21,6 +21,7 @@ object KeyLayout {
     const val FN = 7       // fn（iPadには送らない。押している間の意味を変える）
     const val ARROWPAD = 8 // 矢印キー（Z段から一番下まで、2段ぶんの大きさ）
     const val PADAREA = 9  // 分割のときの真ん中：なぞるとトラックパッド、タップでクリック
+    const val SHORT = 10   // ショートカット（mod ＋ code を1回送る。例：⌘C）
 
     data class Def(
         val label: String,
@@ -33,6 +34,7 @@ object KeyLayout {
         val fnCode: Int = 0,         // fn のときに送るキー
         val fnLabel: String = "",
         val flex: Boolean = false,   // 分割のときの真ん中のすき間（段ごとの残りの幅を全部うめる）
+        val mod: Int = 0,            // SHORT のときに一緒に押す修飾キー
     )
 
     private fun k(label: String, code: Int, shifted: String = "", w: Float = 1f) = Def(label, code, w, shifted)
@@ -85,7 +87,7 @@ object KeyLayout {
 
     private fun lettersRows(): List<List<Def>> = listOf(
         listOf(tab, gapOf(0.5f)) + letters("qwertyuiop") + bigEnter,
-        listOf(Def("記号", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + letters("asdfghjkl") + underEnter,
+        listOf(Def("記号", 1, 2.25f, kind = LAYER), gapOf(0.75f)) + letters("asdfghjkl") + underEnter,
         // Z は A より 0.5 右から（ふつうのキーボードと同じずれ）。そのぶん 、。 を少し細く
         listOf(mod("⇧", HidKeys.SHIFT, 2.25f), gapOf(1.25f)) + letters("zxcvbnm") +
             listOf(k("、", HidKeys.COMMA, w = 0.75f), k("。", HidKeys.PERIOD, w = 0.75f)) + underEnterRow,
@@ -132,7 +134,7 @@ object KeyLayout {
     private fun symRows(items: List<List<Def>>): List<List<Def>> = listOf(
         listOf(esc) + items[0] + backspace,
         listOf(tab, gapOf(0.5f)) + items[1] + bigEnter,
-        listOf(Def("ABC", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + items[2] + underEnter,
+        listOf(Def("ABC", 1, 2.25f, kind = LAYER), gapOf(0.75f)) + items[2] + underEnter,
     )
 
     // ── 分割（親指打ち）：左右に分けて、真ん中をあける ──
@@ -172,7 +174,7 @@ object KeyLayout {
                 // 右手側：すき間なしで右端まで。左のふちは段ごとに 0.5 ずつの角度（N 1.25・H 1.75・Y 2.25・6 2.75）
                 nums.take(6) + flexOf(PADAREA) + gapOf(2.75f) + nums.subList(6, nums.size - 1),
                 listOf(tab) + letters("qwert") + flexOf(PADAREA) + gapOf(2.25f) + letters("yuiop") + bsQ,
-                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) + gapOf(1.75f) +
+                listOf(Def("記号", 1, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) + gapOf(1.75f) +
                     letters("hjkl") + enterA,
             )
         } else {
@@ -180,20 +182,92 @@ object KeyLayout {
             listOf(
                 listOf(esc) + its[0].take(5) + flexOf(PADAREA) + gapOf(2.75f) + its[0].drop(5),
                 listOf(tab) + its[1].take(5) + flexOf(PADAREA) + gapOf(2.25f) + its[1].drop(5) + bsQ,
-                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) + gapOf(1.75f) +
+                listOf(Def("ABC", 1, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) + gapOf(1.75f) +
                     its[2].drop(5) + enterA,
             )
         }
         return top + listOf(splitZ(), splitBottom())
     }
 
-    /** 5段：数字（記号）・Q段・A段・Z段・一番下。split=true なら左右に分けた形 */
-    fun rows(jisLayout: Boolean, symbols: Boolean = false, split: Boolean = false): List<List<Def>> {
-        if (split) return splitRows(jisLayout, symbols)
-        val letterRows = lettersRows()
-        val mid = if (symbols) (if (jisLayout) jisSym else usSym) + listOf(letterRows[2])
-        else listOf(if (jisLayout) jisNumbers else usNumbers) + letterRows
-        return mid + listOf(bottom)
+    // ── 一体型（40%・4段）：数字の段をなくして、キーを大きく ──
+    // 「記号」を押している間は数字と記号、「fn」を押している間は矢印とショートカット（Planck などの 40% キーボードと同じ考え方）
+    const val L_SYM = 1
+    const val L_FN = 2
+    private val fnKey = Def("fn", L_FN, 1.25f, kind = LAYER)
+    private fun cBottom(): List<Def> = listOf(
+        fnKey, mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
+        k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.5f),
+        Def("記号", L_SYM, 1.25f, kind = LAYER), k("かな", HidKeys.KANA, w = 1.25f),
+    )
+    private val cBs = Def("⌫", HidKeys.BACKSPACE, 1.25f)
+    private val cEnter = Def("⏎", HidKeys.ENTER, 1f)
+    private val cShift = mod("⇧", HidKeys.SHIFT, 1.25f)
+    private fun sy2(label: String, code: Int, shifted: String, sh: Boolean = false) = Def(label, code, 1f, shifted, kind = SYM, sh = sh)
+    private fun sc(label: String, m: Int, code: Int) = Def(label, code, 1f, kind = SHORT, mod = m)
+    private fun kk(label: String, code: Int) = Def(label, code, 1f)
+    private val blank = gapOf(1f)
+
+    private fun compactBase(jisLayout: Boolean): List<List<Def>> = listOf(
+        letters("qwertyuiop") + cBs,
+        listOf(gapOf(0.25f)) + letters("asdfghjkl") + k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_") + cEnter,
+        listOf(cShift) + letters("zxcvbnm") +
+            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?")),
+    )
+
+    private fun compactSym(jisLayout: Boolean): List<List<Def>> {
+        val shNum = if (jisLayout) listOf("!", "\"", "#", "$", "%", "&", "'", "(", ")", "")
+        else listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
+        val nums = (0 until 10).map { i ->
+            sy2(if (i == 9) "0" else "${i + 1}", if (i == 9) 0x27 else 0x1E + i, shNum[i])
+        }
+        val row1 = if (jisLayout) listOf(
+            sy2("!", 0x1E, "", true), sy2("\"", 0x1F, "", true), sy2("#", 0x20, "", true), sy2("$", 0x21, "", true),
+            sy2("%", 0x22, "", true), sy2("&", 0x23, "", true), sy2("'", 0x24, "", true), sy2("(", 0x25, "", true),
+            sy2(")", 0x26, "", true), sy2("~", 0x2E, "", true),
+        ) else listOf(
+            sy2("!", 0x1E, "", true), sy2("@", 0x1F, "", true), sy2("#", 0x20, "", true), sy2("$", 0x21, "", true),
+            sy2("%", 0x22, "", true), sy2("^", 0x23, "", true), sy2("&", 0x24, "", true), sy2("*", 0x25, "", true),
+            sy2("(", 0x26, "", true), sy2(")", 0x27, "", true),
+        )
+        val row2 = if (jisLayout) listOf(
+            sy2("-", 0x2D, "="), sy2("^", 0x2E, "~"), sy2("@", 0x2F, "`"), sy2("[", 0x30, "{"), sy2("]", 0x32, "}"),
+            sy2(";", 0x33, "+"), sy2(":", 0x34, "*"), sy2("\\", 0x87, "_"), sy2("¥", 0x89, "|"), sy2(",", 0x36, "<"),
+        ) else listOf(
+            sy2("-", 0x2D, "_"), sy2("=", 0x2E, "+"), sy2("[", 0x2F, "{"), sy2("]", 0x30, "}"), sy2("\\", 0x31, "|"),
+            sy2(";", 0x33, ":"), sy2("'", 0x34, "\""), sy2("`", 0x35, "~"), sy2(",", 0x36, "<"), sy2(".", 0x37, ">"),
+        )
+        return listOf(nums + cBs, listOf(gapOf(0.25f)) + row1 + cEnter, listOf(cShift) + row2)
+    }
+
+    private fun compactFn(): List<List<Def>> {
+        val C = HidKeys.CMD
+        return listOf(
+            listOf(
+                kk("esc", HidKeys.ESC), kk("tab", HidKeys.TAB), sc("先頭", C, HidKeys.UP), sc("末尾", C, HidKeys.DOWN),
+                kk("pg↑", HidKeys.PAGE_UP), kk("pg↓", HidKeys.PAGE_DOWN),
+                sc("行頭", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("行末", C, HidKeys.RIGHT), kk("del", HidKeys.DELETE), cBs,
+            ),
+            listOf(
+                gapOf(0.25f), sc("全選択", C, 0x04), sc("保存", C, 0x16), blank, sc("検索", C, 0x09), blank,
+                sc("単語←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
+                sc("単語→", HidKeys.ALT, HidKeys.RIGHT), cEnter,
+            ),
+            listOf(
+                cShift, sc("戻す", C, 0x1D), sc("切取", C, 0x1B), sc("コピー", C, 0x06), sc("貼付", C, 0x19),
+                sc("やり直し", C or HidKeys.SHIFT, 0x1D), blank, blank, blank, blank, blank,
+            ),
+        )
+    }
+
+    /** split=true なら左右に分けた5段、false なら一体型の4段。layer：0 ふつう・1 記号・2 fn */
+    fun rows(jisLayout: Boolean, layer: Int = 0, split: Boolean = false): List<List<Def>> {
+        if (split) return splitRows(jisLayout, layer != 0)
+        val top = when (layer) {
+            L_SYM -> compactSym(jisLayout)
+            L_FN -> compactFn()
+            else -> compactBase(jisLayout)
+        }
+        return top + listOf(cBottom())
     }
 
     // 打った文字の表示用：キー番号 → (ふつう, ⇧のとき)
@@ -207,8 +281,8 @@ object KeyLayout {
         return m
     }
 
-    private val usChars by lazy { charMap(rows(false)) }
-    private val jisChars by lazy { charMap(rows(true)) }
+    private val usChars by lazy { charMap(rows(false, 0, true)) }
+    private val jisChars by lazy { charMap(rows(true, 0, true)) }
 
     /** 画面に出す文字。表示しないキー（矢印など）は null */
     fun charFor(code: Int, shift: Boolean, jisLayout: Boolean): String? {
