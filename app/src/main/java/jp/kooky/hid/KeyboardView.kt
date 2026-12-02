@@ -242,11 +242,13 @@ private const val NOW = 3       // すぐ反応するキー（文字の3段以�
 private const val AP_WAIT = 4   // 矢印パッド：触れたところ（タップか、なぞるか、長押しか待つ）
 private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
 private const val HOLD_MS = 380L
+private const val CLEAR_MS = 600L   // ⌫ をこれ以上押し続けると、上の帯のひらがなを全部消す
 
 private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
     var r: KRect? = null   // 触れたキー（記号の面に切り替わっても、離すときに同じキーとして扱う）
     var noPad = false   // 速く打っている途中なので、動いてもトラックパッドにしない
     var drag = false    // 真ん中のパッド：タップしてすぐもう一度触れた → 押したままドラッグ
+    var cleared = false // ⌫ の長押しで、上の帯のひらがなを消した
     var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
     var ay = 0f
 }
@@ -329,7 +331,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     var lastLayerTap = 0L // 記号キーを最後にタップした時刻（すぐもう一度で固定）
                     var layerUsed = false // 記号キーを押している間に、ほかのキーを打った
                     while (true) {
-                        val deadline = ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.minOfOrNull { it.t0 + HOLD_MS }
+                        val deadline = (ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.map { it.t0 + HOLD_MS } +
+                            ts.values.filter { it.code == HidKeys.BACKSPACE && !it.cleared && (it.mode == HELD || it.mode == NOW || it.mode == PENDING) }.map { it.t0 + CLEAR_MS }).minOrNull()
                         val ev = if (deadline != null) {
                             val wait = max(1L, deadline - SystemClock.uptimeMillis())
                             withTimeoutOrNull(wait) { awaitPointerEvent() }
@@ -340,7 +343,15 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         for (t in ts.values) if (t.mode == PENDING && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD
                             press(t.r!!, t.code, t.sx, t.sy)
-                        } else if (t.mode == AP_WAIT && now - t.t0 >= HOLD_MS) {
+                        }
+                        // ⌫ を長押し → 上の帯のひらがなを全部消す（iPad 側は押しっぱなしで消え続ける）
+                        for (t in ts.values) if (t.code == HidKeys.BACKSPACE && !t.cleared && now - t.t0 >= CLEAR_MS &&
+                            (t.mode == HELD || t.mode == NOW)) {
+                            t.cleared = true
+                            Keys.clearTyped()
+                            ui.buzz()
+                        }
+                        for (t in ts.values) if (t.mode == AP_WAIT && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD          // 矢印パッドの長押し：押しっぱなし（iPadが連続で動かす）
                             Keys.down(t.code)
                         }
