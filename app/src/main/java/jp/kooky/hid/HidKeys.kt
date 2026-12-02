@@ -1,6 +1,9 @@
 package jp.kooky.hid
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** キーボードの番号（USB HID の Usage ID）と、文字→キーの対応 */
 object HidKeys {
@@ -89,6 +92,28 @@ object Keys {
     private val held = ArrayList<Int>()
     private var buttons = 0
 
+    /** iPad側の配列（画面に出す文字を決めるため。設定から入れる） */
+    var jis = false
+
+    /** 打った文字（上の帯に表示する）。iPad側の変換結果ではなく、押したキーの文字 */
+    var typed by mutableStateOf("")
+        private set
+
+    private fun record(code: Int) {
+        val m = mask()
+        if (m and (HidKeys.CMD or HidKeys.CTRL or HidKeys.ALT) != 0) return   // ショートカットは表示しない
+        when (code) {
+            HidKeys.BACKSPACE -> typed = typed.dropLast(1)
+            HidKeys.ENTER, HidKeys.ESC -> typed = ""
+            else -> {
+                val c = KeyLayout.charFor(code, m and HidKeys.SHIFT != 0, jis) ?: return
+                typed = (typed + c).takeLast(200)
+            }
+        }
+    }
+
+    fun clearTyped() { typed = "" }
+
     fun mask(): Int = mods.entries.filter { it.value != OFF }.fold(0) { a, e -> a or e.key }
 
     fun tapMod(m: Int) {
@@ -100,6 +125,7 @@ object Keys {
     }
 
     fun down(code: Int) {
+        record(code)
         if (code !in held && held.size < 6) held.add(code)
         Hid.keyboard(mask(), held.toList())
     }

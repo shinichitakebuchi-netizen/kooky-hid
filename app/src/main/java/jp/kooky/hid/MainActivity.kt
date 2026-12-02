@@ -176,6 +176,7 @@ private fun App(
     var tab by remember { mutableIntStateOf(0) }
     // 横向き：上の帯にタブを入れて、各画面を横に並べる
     val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    Keys.jis = st.jis
 
     BackHandler(showSettings || showDevices) { showSettings = false; showDevices = false }
 
@@ -205,19 +206,42 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (wide) 2.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        T("鍵", ui.style(24, ui.accent))
-        Spacer(Modifier.width(14.dp))
         val connected = Hid.status == Hid.Status.CONNECTED
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onStatus() }
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (connected) ui.ok else ui.line))
-            Spacer(Modifier.width(8.dp))
-            T(if (connected) "${Hid.hostName} に接続中" else "未接続", ui.style(14, if (connected) ui.text else ui.sub))
+        if (connected) {
+            // 接続中：緑の点（タップで接続先）＋ 打った文字
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).clickable { onStatus() },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(10.dp).clip(CircleShape).background(ui.ok)) }
+            Spacer(Modifier.width(6.dp))
+            val typed = Keys.typed
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(ui.area)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (typed.isEmpty()) {
+                    T("打った文字がここに出ます", ui.style(14, ui.sub.copy(alpha = 0.6f)), Modifier.weight(1f))
+                } else {
+                    // 新しい文字が右端に来るように、後ろから切り出す
+                    T(typed.takeLast(if (wide) 60 else 24) + "▏", ui.style(16), Modifier.weight(1f))
+                    T("×", ui.style(16, ui.sub), Modifier.clip(CircleShape).clickable { Keys.clearTyped() }.padding(horizontal = 6.dp))
+                }
+            }
+        } else {
+            T("鍵", ui.style(24, ui.accent))
+            Spacer(Modifier.width(14.dp))
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onStatus() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(ui.line))
+                Spacer(Modifier.width(8.dp))
+                T("未接続", ui.style(14, ui.sub))
+            }
         }
-        if (wide) Box(Modifier.width(300.dp)) { Tabs(ui, tab, onTab) }
+        if (wide) Box(Modifier.padding(start = 8.dp).width(220.dp)) { Tabs(ui, tab, onTab) }
         T("設定", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(8.dp))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))
@@ -511,6 +535,7 @@ private fun RowScope.LayoutKey(ui: Ui, k: KeyLayout.Def, shift: Boolean) {
                 contentAlignment = Alignment.Center,
             ) { T(k.label, ui.style(12, if (s == Keys.OFF) ui.text else ui.bg, s != Keys.OFF)) }
         }
+        KeyLayout.GAP -> Spacer(m)
         KeyLayout.ARROWS -> {
             // 矢印：← と → の間に ↑↓ を上下に重ねる（一般的な逆T字）
             Row(m) {
