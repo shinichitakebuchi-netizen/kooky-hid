@@ -20,7 +20,8 @@ data class Settings(
     val padGuard: Float = 0.5f,             // キーを打ってからこの秒数はトラックパッドにしない
     val landscape: Boolean = false,
     val split: Boolean = true,
-    val volEnter: Boolean = true,           // 音量＋ボタンを ⏎ にする（鍵を開いている間だけ）              // キーボードを左右に分ける（親指打ち）
+    val volEnter: Boolean = true,           // （旧）音量＋ボタンを ⏎ にする
+    val volMode: Int = 0,                   // 音量ボタン：0＝クリック（＋左・−右）／1＝＋を⏎／2＝使わない              // キーボードを左右に分ける（親指打ち）
     val splitGap: Float = 3f,               // （初めての人は load で +1 されて 4 になる）               // 分割のときの真ん中のすき間（キー何個分か）         // このアプリだけ横向きにする（端末の自動回転とは別）             // 文字の3段をなぞるとトラックパッド                 // 真ん中のすき間（キー何個分か）
     val lDx: Int = 0, val lDy: Int = 0,     // 左手側
     val rDx: Int = 0, val rDy: Int = 0,     // 右手側
@@ -32,7 +33,7 @@ data class Settings(
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
             .putBoolean("gapV2", true).putBoolean("iosV1", true)
-            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("volEnter", volEnter).putFloat("splitGap", splitGap)
+            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("volEnter", volEnter).putInt("volMode", volMode).putFloat("splitGap", splitGap)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
@@ -59,6 +60,7 @@ data class Settings(
                 landscape = p.getBoolean("landscape", d.landscape),
                 split = p.getBoolean("split", d.split),
                 volEnter = p.getBoolean("volEnter", d.volEnter),
+                volMode = p.getInt("volMode", d.volMode),
                 // v0.28：右手側をキー1個分右へ（真ん中のすき間を1広げる）。前の版で保存した値にも1足す
                 splitGap = p.getFloat("splitGap", d.splitGap) + (if (p.getBoolean("gapV2", false)) 0f else 1f),
                 lDx = p.getInt("lDx", 0), lDy = p.getInt("lDy", 0),

@@ -123,22 +123,32 @@ class MainActivity : ComponentActivity() {
         if (Hid.hasPermission(this)) Hid.start(this) else requestPerms()
     }
 
-    // 音量＋ボタン → ⏎（設定でオンのとき。鍵を開いている間だけ。押している間は iPad 側で連続入力になる）
-    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
-        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP && Settings.load(Settings.prefs(this)).volEnter) {
-            if (event.repeatCount == 0) Keys.down(HidKeys.ENTER)
-            return true
+    // 音量ボタン（鍵を開いている間だけ）
+    //  クリック：＋＝左クリック、−＝右クリック（押している間はボタンを押したまま＝ドラッグもできる）
+    //  ⏎：＋＝⏎（押している間は iPad 側で連続入力）
+    private fun volAction(keyCode: Int, down: Boolean, repeat: Int): Boolean {
+        val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+        val dn = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!up && !dn) return false
+        when (Settings.load(Settings.prefs(this)).volMode) {
+            0 -> {
+                val b = if (up) 1 else 2
+                if (down) { if (repeat == 0) Keys.buttonDown(b) } else Keys.buttonUp(b)
+                return true
+            }
+            1 -> if (up) {
+                if (down) { if (repeat == 0) Keys.down(HidKeys.ENTER) } else Keys.up(HidKeys.ENTER)
+                return true
+            }
         }
-        return super.onKeyDown(keyCode, event)
+        return false
     }
 
-    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
-        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP && Settings.load(Settings.prefs(this)).volEnter) {
-            Keys.up(HidKeys.ENTER)
-            return true
-        }
-        return super.onKeyUp(keyCode, event)
-    }
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        volAction(keyCode, true, event.repeatCount) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        volAction(keyCode, false, 0) || super.onKeyUp(keyCode, event)
 
     override fun onResume() {
         super.onResume()
@@ -652,11 +662,11 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SliderRow(ui, "真ん中のすき間", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
                     Sep(ui)
-                    ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
+                    SegRow(ui, "音量ボタン", listOf("クリック", "＋を⏎", "使わない"), st.volMode.coerceIn(0, 2)) { update(st.copy(volMode = it)) }
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "iPadが鍵をどちらの配列として受け取っているかに合わせます。記号の並びが変わります。")
+                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押したままなぞるとドラッグできます。配列は、iPadが鍵をどちらの配列として受け取っているかに合わせます。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {
