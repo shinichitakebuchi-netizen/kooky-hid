@@ -537,13 +537,13 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     out.add(KRect(HidKeys.DOWN, "↓", "", KeyLayout.KEY, false, x + t, y + hh / 2, t, hh / 2, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"))
                     out.add(KRect(HidKeys.RIGHT, "→", "", KeyLayout.KEY, false, x + 2 * t, y, t, hh, fnCode = HidKeys.END, fnLabel = "end"))
                 }
-                // 縦2段の ⏎ は、上の段の上側 35% をあけて始める（すぐ上の ⌫ と押し間違えないように）
-                d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.35f, w,
-                    h * 0.65f + rowH[ri + 1],
-                    zone = ri in 1..3 && d.kind == KeyLayout.KEY,
+                // 縦2段の ⏎ は、上の段の上側 20% をあけて始める（すぐ上の ⌫ と押し間違えないように）
+                d.tall && ri + 1 < rowH.size -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y + h * 0.2f, w,
+                    h * 0.8f + rowH[ri + 1],
+                    zone = ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP,
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
-                    zone = ri in 1..3 && d.kind == KeyLayout.KEY,
+                    zone = ri in 1..3 && d.kind == KeyLayout.KEY && d.code != HidKeys.UP,
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
             }
             x += w

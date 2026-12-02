@@ -8,7 +8,7 @@ package jp.kooky.hid
  *  ・⇧ は左右とも大きく、一番下は ctrl・opt・⌘・英数・space ／ space・かな・fn・矢印
  *  ・⏎ は右端に縦2段、記号（; ' / など）は「記号」キーで切り替える別の面へ
  *  ・段のずれはふつうのキーボードと同じ（1 の段を基準に Q 0.5・A 0.75・Z 1.25）
- * 各段の幅の合計は 13.5 にそろえる。
+ * 右の列（⌫・⏎・矢印）は同じ幅（R）にそろえる（A案）。各段の幅の合計は 14.4。
  */
 object KeyLayout {
     const val KEY = 0
@@ -42,22 +42,32 @@ object KeyLayout {
     private const val F1 = 0x3A   // F1〜F12 は 0x3A〜0x45
 
     private val esc = k("esc", HidKeys.ESC)
-    private val backspace = Def("⌫", HidKeys.BACKSPACE, 1.5f, fnCode = HidKeys.DELETE, fnLabel = "del")
+    private const val R = 2.4f   // 右の列の幅
+    private const val AW = R / 3 // 矢印1つの幅
+
+    private val backspace = Def("⌫", HidKeys.BACKSPACE, R, fnCode = HidKeys.DELETE, fnLabel = "del")
     private val tab = k("tab", HidKeys.TAB, w = 1.5f)
-    private val bigEnter = Def("⏎", HidKeys.ENTER, 2f, tall = true)
-    private val underEnter = gapOf(2f)   // ⏎ が下にのびてくる場所
+    private val bigEnter = Def("⏎", HidKeys.ENTER, R, tall = true)
+    private val underEnter = gapOf(R)   // ⏎ が下にのびてくる場所
 
     // L の右（⏎ の左）のすき間に置くクリック
-    private val click = Def("●", 0, 0.75f, kind = CLICK)
+    private val click = Def("●", 0, 1.25f, kind = CLICK)
+
+    // 矢印（ふつうの逆T字。fn で home / pg↑ / pg↓ / end）
+    private val upArrow = listOf(gapOf(AW), Def("↑", HidKeys.UP, AW, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑"), gapOf(AW))
+    private val lowArrows = listOf(
+        Def("←", HidKeys.LEFT, AW, fnCode = HidKeys.HOME, fnLabel = "home"),
+        Def("↓", HidKeys.DOWN, AW, fnCode = HidKeys.PAGE_DOWN, fnLabel = "pg↓"),
+        Def("→", HidKeys.RIGHT, AW, fnCode = HidKeys.END, fnLabel = "end"),
+    )
 
     // 一番下の段：スペースは左右の親指に1つずつ
     private val bottom = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1.1f),
-        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.475f),
-        k("space", HidKeys.SPACE, w = 2.475f), k("かな", HidKeys.KANA, w = 1.1f),
+        k("英数", HidKeys.EISU, w = 1.1f), k("space", HidKeys.SPACE, w = 2.85f),
+        k("space", HidKeys.SPACE, w = 2.85f), k("かな", HidKeys.KANA, w = 1.1f),
         Def("fn", 0, 1f, kind = FN),
-        gapOf(2.25f),   // 矢印パッドが上からのびてくる場所
-    )
+    ) + lowArrows
 
     // 数字の段（fn で F1〜F12）
     private fun numbers(shifted: List<String>, minusShift: String): List<Def> =
@@ -71,10 +81,10 @@ object KeyLayout {
             backspace
 
     private fun lettersRows(): List<List<Def>> = listOf(
-        listOf(tab) + letters("qwertyuiop") + bigEnter,
+        listOf(tab) + letters("qwertyuiop") + gapOf(0.5f) + bigEnter,
         listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfghjkl") + click + underEnter,
         listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvbnm") +
-            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), Def("", 0, 2.25f, kind = ARROWPAD, tall = true)),
+            listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(0.75f)) + upArrow,
     )
 
     // ── US配列 ──
@@ -88,7 +98,7 @@ object KeyLayout {
         listOf(tab) + listOf(
             sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
             sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
-        ) + bigEnter,
+        ) + gapOf(0.5f) + bigEnter,
         listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
@@ -106,7 +116,7 @@ object KeyLayout {
         listOf(tab) + listOf(
             sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
             sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
-        ) + bigEnter,
+        ) + gapOf(0.5f) + bigEnter,
         listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + listOf(
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
