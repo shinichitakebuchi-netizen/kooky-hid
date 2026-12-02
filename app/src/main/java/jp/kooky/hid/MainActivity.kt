@@ -185,12 +185,12 @@ private fun App(
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
-            ModRow(ui, wide)
+            if (tab != 1) ModRow(ui, wide)   // キータブは、キーボードの中に修飾キーがある
             if (!wide) Tabs(ui, tab) { tab = it }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     0 -> PadTab(ui, st, wide)
-                    1 -> KeysTab(ui, wide)
+                    1 -> KeysTab(ui, st, wide)
                     else -> TextTab(ui, st)
                 }
             }
@@ -476,51 +476,57 @@ private fun Trackpad(ui: Ui, st: Settings, modifier: Modifier) {
 
 // ── キータブ：キーボード ──
 @Composable
-private fun KeysTab(ui: Ui, wide: Boolean) {
+private fun KeysTab(ui: Ui, st: Settings, wide: Boolean) {
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
-    fun lab(c: Char) = if (shift) c.uppercaseChar().toString() else c.toString()
-    val f = wide   // 横向きは、残りの高さを6段で分ける
+    val rows = remember(st.jis) { KeyLayout.rows(st.jis) }
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = if (wide) 2.dp else 6.dp),
+        Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp),
         verticalArrangement = Arrangement.Bottom,
     ) {
-        val rm = if (wide) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth()
-        Row(rm) {
-            Key(ui, "home", HidKeys.HOME, size = 12, height = 40, fill = f)
-            Key(ui, "end", HidKeys.END, size = 12, height = 40, fill = f)
-            Key(ui, "pg↑", HidKeys.PAGE_UP, size = 12, height = 40, fill = f)
-            Key(ui, "pg↓", HidKeys.PAGE_DOWN, size = 12, height = 40, fill = f)
-            Key(ui, "esc", HidKeys.ESC, size = 12, height = 40, fill = f)
-            Key(ui, "tab", HidKeys.TAB, size = 12, height = 40, fill = f)
-            if (wide) {
-                Key(ui, "←", HidKeys.LEFT, size = 16, fill = f)
-                Key(ui, "↑", HidKeys.UP, size = 16, fill = f)
-                Key(ui, "↓", HidKeys.DOWN, size = 16, fill = f)
-                Key(ui, "→", HidKeys.RIGHT, size = 16, fill = f)
+        rows.forEachIndexed { i, row ->
+            val top = i == 0
+            val rm = when {
+                wide -> Modifier.fillMaxWidth().weight(if (top) 0.8f else 1f)
+                top -> Modifier.fillMaxWidth().height(36.dp)
+                else -> Modifier.fillMaxWidth().height(48.dp)
+            }
+            Row(rm) {
+                row.forEach { k -> LayoutKey(ui, k, shift) }
             }
         }
-        Row(rm) { "1234567890".forEach { Key(ui, it.toString(), HidKeys.digit(it), height = 46, fill = f) } }
-        Row(rm) { "qwertyuiop".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) } }
-        Row(rm) {
-            Spacer(Modifier.weight(0.5f))
-            "asdfghjkl".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) }
-            Spacer(Modifier.weight(0.5f))
-        }
-        Row(rm) {
-            "zxcvbnm".forEach { Key(ui, lab(it), HidKeys.letter(it), height = 50, fill = f) }
-            Key(ui, "-", HidKeys.MINUS, height = 50, fill = f)
-            Key(ui, ",", HidKeys.COMMA, height = 50, fill = f)
-            Key(ui, ".", HidKeys.PERIOD, height = 50, fill = f)
-        }
-        Row(rm) {
-            Key(ui, "英数", HidKeys.EISU, 1.2f, 50, 13, f)
-            Key(ui, "かな", HidKeys.KANA, 1.2f, 50, 13, f)
-            Key(ui, "space", HidKeys.SPACE, 3.5f, 50, 13, f)
-            Key(ui, "/", HidKeys.SLASH, 1f, 50, fill = f)
-            Key(ui, "⌫", HidKeys.BACKSPACE, 1.2f, 50, 18, f)
-            Key(ui, "⏎", HidKeys.ENTER, 1.4f, 50, 18, f)
-        }
         if (!wide) Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun RowScope.LayoutKey(ui: Ui, k: KeyLayout.Def, shift: Boolean) {
+    val m = Modifier.weight(k.w).fillMaxHeight()
+    when (k.kind) {
+        KeyLayout.MOD -> {
+            val s = Keys.mods[k.code] ?: Keys.OFF
+            Box(
+                m.padding(2.dp).clip(RoundedCornerShape(6.dp))
+                    .background(if (s == Keys.OFF) ui.area else ui.accent)
+                    .then(if (s == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(6.dp)) else Modifier)
+                    .clickable { ui.buzz(); Keys.tapMod(k.code) },
+                contentAlignment = Alignment.Center,
+            ) { T(k.label, ui.style(12, if (s == Keys.OFF) ui.text else ui.bg, s != Keys.OFF)) }
+        }
+        KeyLayout.ARROWS -> {
+            // 矢印：← と → の間に ↑↓ を上下に重ねる（一般的な逆T字）
+            Row(m) {
+                HoldBox(ui, "←", Modifier.weight(1f).fillMaxHeight(), 14, { Keys.down(HidKeys.LEFT) }, { Keys.up(HidKeys.LEFT) })
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    HoldBox(ui, "↑", Modifier.fillMaxWidth().weight(1f), 11, { Keys.down(HidKeys.UP) }, { Keys.up(HidKeys.UP) })
+                    HoldBox(ui, "↓", Modifier.fillMaxWidth().weight(1f), 11, { Keys.down(HidKeys.DOWN) }, { Keys.up(HidKeys.DOWN) })
+                }
+                HoldBox(ui, "→", Modifier.weight(1f).fillMaxHeight(), 14, { Keys.down(HidKeys.RIGHT) }, { Keys.up(HidKeys.RIGHT) })
+            }
+        }
+        else -> {
+            val label = if (shift && k.shifted.isNotEmpty()) k.shifted else k.label
+            HoldBox(ui, label, m, if (label.length > 1) 11 else 15, { Keys.down(k.code) }, { Keys.up(k.code) })
+        }
     }
 }
 
