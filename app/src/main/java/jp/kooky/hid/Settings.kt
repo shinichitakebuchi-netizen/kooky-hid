@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /** 設定値（SharedPreferences に保存） */
 data class Settings(
-    val theme: Int = Theme.DARK,            // 墨／白練／移ろい
+    val theme: Int = Theme.LIGHT,            // 墨／白練／移ろい
     val accent: Int = Theme.DEFAULT_ACCENT, // 差し色
     val font: Int = AppFonts.SYSTEM,
     val pointerSpeed: Float = 1.6f,         // ポインタの速さ
@@ -31,7 +31,7 @@ data class Settings(
             .putFloat("pointerSpeed", pointerSpeed).putFloat("scrollSpeed", scrollSpeed)
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
-            .putBoolean("gapV2", true)
+            .putBoolean("gapV2", true).putBoolean("iosV1", true)
             .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("volEnter", volEnter).putFloat("splitGap", splitGap)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
@@ -43,7 +43,8 @@ data class Settings(
         fun load(p: SharedPreferences): Settings {
             val d = Settings()
             return Settings(
-                theme = p.getInt("theme", d.theme),
+                // v0.34：Apple風にしたので、前の版の人も一度ライトにする
+                theme = if (p.getBoolean("iosV1", false)) p.getInt("theme", d.theme) else Theme.LIGHT,
                 accent = p.getInt("accent", d.accent),
                 font = p.getInt("font", d.font),
                 pointerSpeed = p.getFloat("pointerSpeed", d.pointerSpeed),

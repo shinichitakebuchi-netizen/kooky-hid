@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -98,18 +101,18 @@ class MainActivity : ComponentActivity() {
             var tick by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }   // 移ろい用
             val light = remember(st.theme, tick) { Theme.isLight(st.theme) }
-            val p = Theme.palette(light, st.accent)
+            val p = Ios.pal(light)
             SideEffect {
                 // 縦横はアプリの中のボタンで決める（端末の自動回転がオフでも横にできる）
                 // 横向き専用（左右どちらに倒しても正しい向きになる）
                 val want = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 if (requestedOrientation != want) requestedOrientation = want
                 val c = WindowCompat.getInsetsController(window, window.decorView)
-                c.isAppearanceLightStatusBars = light
-                c.isAppearanceLightNavigationBars = light
+                c.isAppearanceLightStatusBars = false     // 上はネイビーの帯なので白いアイコン
+                c.isAppearanceLightNavigationBars = false
             }
             App(
-                st = st, update = update, p = p, font = AppFonts.family(st.font),
+                st = st, update = update, p = p, font = FontFamily.Default,
                 askPermission = { requestPerms() },
                 askDiscoverable = { askDiscoverable() },
                 openBtSettings = { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) },
@@ -166,17 +169,19 @@ class MainActivity : ComponentActivity() {
 
 // ───────────────────────── 画面 ─────────────────────────
 
-internal class Ui(val p: Theme.Pal, val font: FontFamily, val buzz: () -> Unit) {
-    val bg = Color(p.bg)
-    val text = Color(p.text)
-    val sub = Color(p.sub)
-    val line = Color(p.line)
-    val accent = Color(p.accent)
-    val area = Color(p.area)
-    val raised = Color(p.raised)
-    val ok = Color(p.ok)
+internal class Ui(val c: IosPal, val font: FontFamily, val buzz: () -> Unit) {
+    // 前からの名前（ほかの画面で使っている）を、Apple風の色に対応させる
+    val bg = c.grouped
+    val text = c.ink
+    val sub = c.ink3
+    val line = c.sep
+    val accent = c.tint
+    val area = c.fill
+    val raised = c.card
+    val ok = c.green
     fun style(size: Int, color: Color = text, bold: Boolean = false) =
-        TextStyle(color = color, fontSize = size.sp, fontFamily = font, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+        TextStyle(color = color, fontSize = size.sp, fontFamily = font,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, letterSpacing = (-0.2).sp)
 }
 
 @Composable
@@ -186,7 +191,7 @@ internal fun T(s: String, style: TextStyle, modifier: Modifier = Modifier) {
 
 @Composable
 private fun App(
-    st: Settings, update: (Settings) -> Unit, p: Theme.Pal, font: FontFamily,
+    st: Settings, update: (Settings) -> Unit, p: IosPal, font: FontFamily,
     askPermission: () -> Unit, askDiscoverable: () -> Unit, openBtSettings: () -> Unit, openReleases: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -203,14 +208,14 @@ private fun App(
 
     BackHandler(showSettings || showDevices) { showSettings = false; showDevices = false }
 
-    Box(Modifier.fillMaxSize().background(ui.bg).systemBarsPadding()) {
-        Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(ui.c.nav).systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().background(ui.c.kb)) {
             TopBar(ui, wide, tab, { tab = it }, showTyped = true, onStatus = { showDevices = true }, onSettings = { showSettings = true },
                 onRotate = { update(st.copy(landscape = !st.landscape)) })
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(ui.c.kb)) {
                 when (tab) {
                     0 -> PadTab(ui, st, wide)
                     else -> KeysTab(ui, st, update, wide)
@@ -225,29 +230,27 @@ private fun App(
 
 @Composable
 private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTyped: Boolean, onStatus: () -> Unit, onSettings: () -> Unit, onRotate: () -> Unit) {
-    // 高さは固定（打った文字が出ても、下のキーボードの大きさが変わらないように）
+    // ネイビーのナビゲーションバー（高さは固定。打った文字が出てもキーボードの大きさが変わらない）
     Row(
-        Modifier.fillMaxWidth().height(if (wide) 44.dp else 56.dp).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().background(ui.c.nav).height(if (wide) 48.dp else 56.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val connected = Hid.status == Hid.Status.CONNECTED
         if (connected) {
-            // 接続中：緑の点（タップで接続先）＋ 打った文字
+            // 接続中：緑の点（タップで接続先）
             Box(
-                Modifier.size(28.dp).clip(CircleShape).clickable { onStatus() },
+                Modifier.size(32.dp).clip(CircleShape).background(ui.c.navFill).clickable { onStatus() },
                 contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(10.dp).clip(CircleShape).background(ui.ok)) }
-            Spacer(Modifier.width(6.dp))
-            val typed = Keys.typed
-            // キータブでは、上の帯にショートカット（すべて選択・コピーなど）も並べる
-            // 分けたときは、打った文字は真ん中のすき間に出すので、上の帯はショートカットだけにする
+            ) { Box(Modifier.size(9.dp).clip(CircleShape).background(ui.c.green)) }
+            Spacer(Modifier.width(8.dp))
             if (tab == 1) {
                 ShortcutRow(ui, short = true)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
             }
+            val typed = Keys.typed
             if (showTyped) Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(ui.area)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(ui.c.navFill)
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (typed.isEmpty()) {
@@ -255,34 +258,44 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 } else {
                     // 新しい文字が右端に来るように、後ろから切り出す
                     val shown = if (Keys.kana) Romaji.toKana(typed) else typed
-                    T(shown.takeLast(if (wide) 50 else 20) + "▏", ui.style(16), Modifier.weight(1f))
-                    T("×", ui.style(16, ui.sub), Modifier.clip(CircleShape).clickable { Keys.clearTyped() }.padding(horizontal = 6.dp))
+                    T(shown.takeLast(if (wide) 50 else 20) + "▏", ui.style(16, ui.c.onNav), Modifier.weight(1f))
+                    Box(
+                        Modifier.size(20.dp).clip(CircleShape).background(ui.c.onNav.copy(alpha = 0.35f))
+                            .clickable { Keys.clearTyped() },
+                        contentAlignment = Alignment.Center,
+                    ) { T("×", ui.style(13, ui.c.nav, true)) }
                 }
             }
         } else {
-            T("鍵", ui.style(24, ui.accent))
-            Spacer(Modifier.width(14.dp))
+            T("鍵", ui.style(21, ui.c.onNav, true))
+            Spacer(Modifier.width(12.dp))
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onStatus() }
+                Modifier.weight(1f).clip(RoundedCornerShape(999.dp)).clickable { onStatus() }
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(ui.line))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(ui.c.onNav.copy(alpha = 0.4f)))
                 Spacer(Modifier.width(8.dp))
-                T("未接続", ui.style(14, ui.sub))
+                T("未接続", ui.style(15, ui.c.onNav.copy(alpha = 0.8f)))
             }
         }
-        T("設定", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(8.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.height(34.dp).clip(RoundedCornerShape(999.dp)).background(ui.c.navFill)
+                .clickable { onSettings() }.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) { T("設定", ui.style(15, ui.c.onNav, true)) }
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))
 }
 
 @Composable
 private fun ConnectPanel(
     ui: Ui, askPermission: () -> Unit, askDiscoverable: () -> Unit, openBtSettings: () -> Unit, onPick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().background(ui.area).padding(16.dp)) {
-        if (Hid.message.isNotEmpty()) T(Hid.message, ui.style(14))
+    Column(
+        Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp)).background(ui.c.card).padding(16.dp)
+    ) {
+        if (Hid.message.isNotEmpty()) T(Hid.message, ui.style(15, ui.c.ink, true))
         Spacer(Modifier.height(10.dp))
         when (Hid.status) {
             Hid.Status.NO_PERMISSION -> Btn(ui, "許可する", Modifier.fillMaxWidth(), askPermission)
@@ -306,11 +319,12 @@ private fun ConnectPanel(
 
 @Composable
 internal fun Btn(ui: Ui, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // iOS の塗りボタン（ティントのネイビー）
     Box(
-        modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, ui.accent, RoundedCornerShape(10.dp))
-            .clickable { onClick() }.padding(vertical = 11.dp),
+        modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(ui.c.tint)
+            .clickable { onClick() }.padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { T(label, ui.style(15, ui.accent)) }
+    ) { T(label, ui.style(16, Color.White, true)) }
 }
 
 // ── 修飾キー ──
@@ -458,11 +472,14 @@ private fun ShortcutRow(ui: Ui, short: Boolean = false) {
     val items = if (short) all.take(3) else all
     Row((if (short) Modifier else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
         items.forEach { (label, k) ->
+            // 上の帯ではネイビーの上の白い丸ボタン（ドコモシミュレーターのヘッダーボタンと同じ形）
             Box(
-                Modifier.padding(3.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, ui.line, RoundedCornerShape(16.dp))
+                Modifier.padding(horizontal = 3.dp).height(34.dp).clip(RoundedCornerShape(999.dp))
+                    .background(if (short) ui.c.navFill else ui.c.card)
                     .clickable { ui.buzz(); Keys.combo(k.first, k.second) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-            ) { T(label, ui.style(14)) }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(label, ui.style(15, if (short) ui.c.onNav else ui.c.ink, true)) }
         }
     }
 }
@@ -537,15 +554,16 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable { close() }) {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(ui.bg)
+                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)).background(ui.c.grouped)
                 .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp)
         ) {
-            T("接続先", ui.style(18, ui.accent))
+            T("接続先", ui.style(20, ui.c.ink, true))
             Spacer(Modifier.height(4.dp))
             T("ペアリング済みの端末からiPadを選んでください。出てこないときは「見つけてもらう」を押して、iPadの 設定＞Bluetooth からこのGalaxyをタップします。",
                 ui.style(12, ui.sub))
             Spacer(Modifier.height(10.dp))
-            Column(Modifier.height(260.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.height(200.dp).clip(RoundedCornerShape(14.dp)).background(ui.c.card)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 if (list.isEmpty()) T("ペアリング済みの端末がありません", ui.style(14, ui.sub))
                 list.forEach { d ->
                     Row(
@@ -555,7 +573,7 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
                         T(d.name, ui.style(16), Modifier.weight(1f))
                         if (Hid.hostName == d.name) T("接続中", ui.style(13, ui.ok))
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.4f)))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(ui.c.sep))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -567,70 +585,92 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
     }
 }
 
-// ── 設定 ──
+// ── 設定（iOS の設定アプリと同じ、グループ分けしたカードの形。横向きなので左右2列） ──
 @Composable
 private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, openReleases: () -> Unit, startTest: () -> Unit, close: () -> Unit) {
   // 下の画面のキーに触れないよう、タップをここで受け止める
-  Box(Modifier.fillMaxSize().background(ui.bg).pointerInput(Unit) { detectTapGestures { } }) {
-    // 横向き専用：左右2列に分けて、スクロールを少なくする
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T("設定", ui.style(22, ui.accent), Modifier.weight(1f))
-            T("閉じる", ui.style(15, ui.sub), Modifier.clip(RoundedCornerShape(8.dp)).clickable { close() }.padding(8.dp))
+  Box(Modifier.fillMaxSize().background(ui.c.grouped).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(Modifier.fillMaxSize()) {
+        // ナビゲーションバー
+        Row(
+            Modifier.fillMaxWidth().background(ui.c.nav).height(48.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            T("設定", ui.style(19, ui.c.onNav, true), Modifier.weight(1f))
+            Box(
+                Modifier.height(34.dp).clip(RoundedCornerShape(999.dp)).background(ui.c.navFill)
+                    .clickable { close() }.padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { T("完了", ui.style(15, ui.c.onNav, true)) }
         }
-        Row(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             // ── 左の列：キーボード ──
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 8.dp)) {
                 Section(ui, "キーボード")
-                ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
-                SliderRow(ui, "真ん中のすき間（キー何個分）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
-                ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
-                Label(ui, "iPad側のキーボード配列")
-                Row {
-                    Choice(ui, "US", !st.jis) { update(st.copy(jis = false)) }
-                    Choice(ui, "JIS", st.jis) { update(st.copy(jis = true)) }
+                Group(ui) {
+                    ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
+                    Sep(ui)
+                    SliderRow(ui, "真ん中のすき間", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
+                    Sep(ui)
+                    ToggleRow(ui, "音量＋ボタンを ⏎ にする", st.volEnter) { update(st.copy(volEnter = it)) }
+                    Sep(ui)
+                    SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Note(ui, "iPadが鍵をどちらの配列として受け取っているかに合わせます（記号の並びが変わります）。")
+                Foot(ui, "iPadが鍵をどちらの配列として受け取っているかに合わせます。記号の並びが変わります。")
 
-                Section(ui, "なぞってポインタ（フュージョン）")
-                ToggleRow(ui, "文字の段をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
-                SliderRow(ui, "なぞったと判定する距離（大きいほど出にくい）", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
-                SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
-
-                Section(ui, "押す位置の調整（精度テスト）")
-                Note(ui, "お手本の文を打つと、押す位置のずれを左手・右手それぞれ調べて、判定位置を自動で合わせます。テスト中はiPadに送りません。")
-                T("今の調整：左手 左右${signed(st.lDx)}・上下${signed(st.lDy)}dp ／ 右手 左右${signed(st.rDx)}・上下${signed(st.rDy)}dp",
-                    ui.style(13, ui.sub), Modifier.padding(vertical = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn(ui, "精度テスト", Modifier.weight(1f), startTest)
-                    Btn(ui, "初期に戻す", Modifier.weight(1f)) { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
+                Section(ui, "なぞってポインタ")
+                Group(ui) {
+                    ToggleRow(ui, "文字の段をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
+                    Sep(ui)
+                    SliderRow(ui, "なぞったと判定する距離", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
+                    Sep(ui)
+                    SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
                 }
+                Foot(ui, "距離を大きくするほど、速く打ったときにポインタが出にくくなります。")
+
+                Section(ui, "押す位置の調整")
+                Group(ui) {
+                    ValueRow(ui, "左手", "左右${signed(st.lDx)}・上下${signed(st.lDy)}dp")
+                    Sep(ui)
+                    ValueRow(ui, "右手", "左右${signed(st.rDx)}・上下${signed(st.rDy)}dp")
+                    Sep(ui)
+                    LinkRow(ui, "精度テストをはじめる", startTest)
+                    Sep(ui)
+                    LinkRow(ui, "初期に戻す") { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
+                }
+                Foot(ui, "お手本の文を打つと、押す位置のずれを左手・右手それぞれ調べて合わせます。テスト中はiPadに送りません。")
                 Spacer(Modifier.height(30.dp))
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(ui.line.copy(alpha = 0.4f)))
             // ── 右の列：ポインタ・画面・アプリ ──
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp)) {
                 Section(ui, "ポインタ・スクロール")
-                SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
-                SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
-                ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
+                Group(ui) {
+                    SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
+                    Sep(ui)
+                    SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
+                    Sep(ui)
+                    ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
+                }
 
                 Section(ui, "画面")
-                Label(ui, "色")
-                Row { Theme.order.forEach { m -> Choice(ui, Theme.names[m], st.theme == m) { update(st.copy(theme = m)) } } }
-                Label(ui, "差し色")
-                AccentPicker(ui, st.accent) { update(st.copy(accent = it)) }
-                Label(ui, "文字")
-                Row { AppFonts.order.take(2).forEach { f -> Choice(ui, AppFonts.names[f], st.font == f) { update(st.copy(font = f)) } } }
-                Row { AppFonts.order.drop(2).forEach { f -> Choice(ui, AppFonts.names[f], st.font == f) { update(st.copy(font = f)) } } }
-                ToggleRow(ui, "振動", st.vibrate) { update(st.copy(vibrate = it)) }
+                Group(ui) {
+                    val modes = listOf(Theme.LIGHT, Theme.DARK, Theme.SHIFT)
+                    SegRow(ui, "表示", listOf("ライト", "ダーク", "自動"), modes.indexOf(st.theme).coerceAtLeast(0)) {
+                        update(st.copy(theme = modes[it]))
+                    }
+                    Sep(ui)
+                    ToggleRow(ui, "振動", st.vibrate) { update(st.copy(vibrate = it)) }
+                }
+                Foot(ui, "「自動」は日の出・日の入りでライトとダークを切り替えます。")
 
                 Section(ui, "接続・アプリ")
-                Btn(ui, "前回の接続先を忘れる", Modifier.fillMaxWidth()) { Hid.forgetHost() }
-                Spacer(Modifier.height(8.dp))
-                Btn(ui, "UPDATE（最新版を開く）", Modifier.fillMaxWidth(), openReleases)
-                T("バージョン ${BuildConfigLite.versionName(ui)}", ui.style(13, ui.sub), Modifier.padding(top = 8.dp))
-                Note(ui, "フォント Kaisei Tokumin・Yuji Syuku は SIL Open Font License 1.1 で使っています。")
+                Group(ui) {
+                    LinkRow(ui, "前回の接続先を忘れる") { Hid.forgetHost() }
+                    Sep(ui)
+                    LinkRow(ui, "アップデート（最新版を開く）", openReleases)
+                    Sep(ui)
+                    ValueRow(ui, "バージョン", BuildConfigLite.versionName(ui))
+                }
                 Spacer(Modifier.height(30.dp))
             }
         }
@@ -649,81 +689,91 @@ private object BuildConfigLite {
 
 @Composable
 private fun Section(ui: Ui, title: String) {
-    Spacer(Modifier.height(22.dp))
-    T(title, ui.style(15, ui.accent, true))
-    Spacer(Modifier.height(6.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(ui.line.copy(alpha = 0.5f)))
-    Spacer(Modifier.height(8.dp))
+    // iOS のグループの見出し（小さい灰色の文字）
+    T(title, ui.style(13, ui.c.ink3), Modifier.padding(start = 16.dp, top = 22.dp, bottom = 7.dp))
 }
+
+@Composable
+private fun Group(ui: Ui, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ui.c.card).padding(start = 16.dp)) {
+        content()
+    }
+}
+
+@Composable
+private fun Sep(ui: Ui) { Box(Modifier.fillMaxWidth().height(0.5.dp).background(ui.c.sep)) }
+
+@Composable
+private fun Foot(ui: Ui, t: String) { T(t, ui.style(13, ui.c.ink3), Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp)) }
 
 @Composable
 private fun Note(ui: Ui, t: String) { T(t, ui.style(12, ui.sub), Modifier.padding(bottom = 6.dp)) }
 
 @Composable
-private fun Label(ui: Ui, t: String) { T(t, ui.style(14), Modifier.padding(top = 10.dp, bottom = 4.dp)) }
-
-@Composable
-private fun Choice(ui: Ui, text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable { onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, if (selected) ui.accent else ui.line, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(ui.accent)) }
-        Spacer(Modifier.width(8.dp))
-        T(text, ui.style(14))
+private fun ValueRow(ui: Ui, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(label, ui.style(16), Modifier.weight(1f))
+        T(value, ui.style(16, ui.c.ink4))
     }
 }
 
 @Composable
-private fun ToggleRow(ui: Ui, label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun LinkRow(ui: Ui, label: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { onClick() }.padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { T(label, ui.style(16, ui.c.tint)) }
+}
+
+@Composable
+private fun ToggleRow(ui: Ui, label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    // iOS のスイッチ（オンは緑）
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { onChange(!checked) }.padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        T(label, ui.style(14), Modifier.weight(1f))
+        T(label, ui.style(16), Modifier.weight(1f))
         Box(
-            Modifier.width(44.dp).height(24.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (checked) ui.accent else ui.raised).padding(3.dp),
+            Modifier.width(51.dp).height(31.dp).clip(RoundedCornerShape(16.dp))
+                .background(if (checked) ui.c.green else ui.c.fill).padding(2.dp),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-        ) { Box(Modifier.size(18.dp).clip(CircleShape).background(ui.bg)) }
+        ) { Box(Modifier.size(27.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White)) }
     }
 }
 
 @Composable
 private fun SliderRow(ui: Ui, label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, end = 16.dp)) {
         Row {
-            T(label, ui.style(14), Modifier.weight(1f))
-            T(String.format("%.1f", value), ui.style(13, ui.sub))
+            T(label, ui.style(16), Modifier.weight(1f))
+            T(String.format("%.1f", value), ui.style(16, ui.c.ink4))
         }
         Slider(
             value = value, onValueChange = onChange, valueRange = range,
             colors = SliderDefaults.colors(
-                thumbColor = ui.accent, activeTrackColor = ui.accent, inactiveTrackColor = ui.raised,
+                thumbColor = Color.White, activeTrackColor = ui.c.tint, inactiveTrackColor = ui.c.fill,
             ),
         )
     }
 }
 
 @Composable
-private fun AccentPicker(ui: Ui, current: Int, onPick: (Int) -> Unit) {
-    Column {
-        Theme.PICK.chunked(6).forEachIndexed { row, colors ->
-            Row {
-                colors.forEachIndexed { col, c ->
-                    val i = row * 6 + col
-                    Box(
-                        Modifier.padding(4.dp).size(36.dp).clip(CircleShape).background(Color(c))
-                            .then(if (i == current) Modifier.border(2.dp, ui.text, CircleShape) else Modifier)
-                            .clickable { onPick(i) }
-                    )
-                }
+private fun SegRow(ui: Ui, label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    // iOS のセグメントコントロール
+    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(label, ui.style(16), Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(9.dp)).background(ui.c.fill).padding(2.dp)) {
+            options.forEachIndexed { i, o ->
+                val on = i == selected
+                Box(
+                    Modifier.height(30.dp).widthIn(min = 56.dp)
+                        .then(if (on) Modifier.shadow(2.dp, RoundedCornerShape(7.dp)) else Modifier)
+                        .clip(RoundedCornerShape(7.dp)).background(if (on) ui.c.card else Color.Transparent)
+                        .clickable { onSelect(i) }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { T(o, ui.style(14, ui.c.ink, on)) }
             }
         }
-        T(Theme.PICK_NAMES.getOrElse(current) { "" }, ui.style(12, ui.sub), Modifier.padding(start = 4.dp, top = 2.dp))
     }
 }
 

@@ -29,7 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerId
 import android.os.SystemClock
 import androidx.compose.ui.input.pointer.pointerInput
@@ -542,12 +544,20 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     shift && r.kind == KeyLayout.KEY && r.shifted.isNotEmpty() -> r.shifted
                     else -> r.label
                 }
-                val base = when (r.kind) {
-                    KeyLayout.MOD, KeyLayout.FN -> ui.area
-                    KeyLayout.CLICK -> ui.accent.copy(alpha = 0.35f)
-                    KeyLayout.PADAREA -> ui.area.copy(alpha = 0.6f)
-                    KeyLayout.LAYER -> if (symbols) ui.accent.copy(alpha = 0.5f) else ui.area
-                    else -> ui.raised
+                // iOS のキーボードと同じ色分け：文字は白いキー、⇧・⌫・⏎ などの機能キーは灰色のキー
+                val isLetterKey = (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM) && (r.label.length == 1 || r.label == "space") &&
+                    r.code !in setOf(HidKeys.BACKSPACE, HidKeys.ENTER, HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
+                val c = ui.c
+                val bgCol = when {
+                    r.kind == KeyLayout.CLICK -> if (isDown) c.orange.copy(alpha = 0.7f) else c.orange
+                    modState != Keys.OFF -> c.keyL                // ⇧ などがオンのときは白いキー（iOS と同じ）
+                    isLetterKey -> if (isDown) c.keyPressed else c.keyL
+                    else -> if (isDown) c.keyL else c.keyF
+                }
+                val fgCol = when {
+                    r.kind == KeyLayout.CLICK -> Color.White
+                    modState != Keys.OFF -> c.tint
+                    else -> c.keyText
                 }
                 if (r.kind == KeyLayout.ARROWPAD) {
                     val fnOn2 = Keys.fn != Keys.OFF
@@ -574,13 +584,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     Modifier
                         .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                         .size((r.w / dens).dp, (r.h / dens).dp)
-                        .padding(horizontal = 4.dp, vertical = 2.dp)   // キーの左右のすき間を広めに
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (on) ui.accent else base)
-                        .then(if (modState == Keys.LOCK) Modifier.border(2.dp, ui.text, RoundedCornerShape(6.dp)) else Modifier),
+                        .padding(horizontal = 4.dp, vertical = 3.dp)   // キーの左右のすき間を広めに
+                        .shadow(1.dp, RoundedCornerShape(7.dp))        // iOS のキーの下の細い影
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(bgCol)
+                        .then(if (modState == Keys.LOCK) Modifier.border(2.dp, c.tint, RoundedCornerShape(7.dp)) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    T(label, ui.style(if (label.length > 1) 11 else 15, if (on) ui.bg else ui.text, modState != Keys.OFF))
+                    T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
                 }
             }
         }
