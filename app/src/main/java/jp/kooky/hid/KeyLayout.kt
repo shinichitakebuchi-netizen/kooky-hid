@@ -151,11 +151,11 @@ object KeyLayout {
     private fun splitBottom(): List<Def> = listOf(
         mod("ctrl", HidKeys.CTRL, LB), mod("opt", HidKeys.ALT, LB), mod("⌘", HidKeys.CMD, LB),
         k("英数", HidKeys.EISU, w = LB), k("space", HidKeys.SPACE, w = 2f),
-        flexOf(GAP),   // 真ん中は使わない
+        flexOf(PADAREA),   // 真ん中の空白：なぞるとポインタ
         gapOf(1.25f), k("space", HidKeys.SPACE, w = 2f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
     ) + bigArrows
 
-    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(GAP) +
+    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(PADAREA) +
         listOf(gapOf(1.25f)) + letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD),
             Def("●", 0, AR * 2, kind = CLICK), upS.copy(w = AR))
 
@@ -169,17 +169,17 @@ object KeyLayout {
             // nums = esc, 1〜0, ー, ⌫
             listOf(
                 // 右手側：すき間なしで右端まで。左のふちは段ごとに 0.5 ずつの角度（N 1.25・H 1.75・Y 2.25・6 2.75）
-                nums.take(6) + flexOf(GAP) + gapOf(2.75f) + nums.subList(6, nums.size - 1),
-                listOf(tab) + letters("qwert") + flexOf(GAP) + gapOf(2.25f) + letters("yuiop") + bsQ,
-                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(GAP) + gapOf(1.75f) +
+                nums.take(6) + flexOf(PADAREA) + gapOf(2.75f) + nums.subList(6, nums.size - 1),
+                listOf(tab) + letters("qwert") + flexOf(PADAREA) + gapOf(2.25f) + letters("yuiop") + bsQ,
+                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) + gapOf(1.75f) +
                     letters("hjkl") + enterA,
             )
         } else {
             val its = if (jisLayout) jisSymItems else usSymItems
             listOf(
-                listOf(esc) + its[0].take(5) + flexOf(GAP) + gapOf(2.75f) + its[0].drop(5),
-                listOf(tab) + its[1].take(5) + flexOf(GAP) + gapOf(2.25f) + its[1].drop(5) + bsQ,
-                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(GAP) + gapOf(1.75f) +
+                listOf(esc) + its[0].take(5) + flexOf(PADAREA) + gapOf(2.75f) + its[0].drop(5),
+                listOf(tab) + its[1].take(5) + flexOf(PADAREA) + gapOf(2.25f) + its[1].drop(5) + bsQ,
+                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) + gapOf(1.75f) +
                     its[2].drop(5) + enterA,
             )
         }

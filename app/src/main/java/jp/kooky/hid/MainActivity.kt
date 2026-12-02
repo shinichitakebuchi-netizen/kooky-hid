@@ -617,13 +617,13 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {
-                    ToggleRow(ui, "文字の段をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
+                    ToggleRow(ui, "文字の段と真ん中をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
                     Sep(ui)
                     SliderRow(ui, "なぞったと判定する距離", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
                     Sep(ui)
                     SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
                 }
-                Foot(ui, "距離を大きくするほど、速く打ったときにポインタが出にくくなります。")
+                Foot(ui, "真ん中の空白は、なぞるとポインタ、軽くタップでクリック、タップしてすぐ触れて動かすとドラッグ。距離を大きくするほど、速く打ったときにポインタが出にくくなります。")
 
                 Section(ui, "押す位置の調整")
                 Group(ui) {

@@ -374,9 +374,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     if (r.kind == KeyLayout.LAYER) layerUsed = false
                                     // fn のときは F1〜F12・del・home などに変わる
                                     val code = if (Keys.fn != Keys.OFF && r.fnCode != 0) r.fnCode else r.code
-                                    ui.buzz()
+                                    if (r.kind != KeyLayout.PADAREA) ui.buzz()
                                     pressed.add(i)
-                                    if (r.kind == KeyLayout.PADAREA) {
+                                    if (r.kind == KeyLayout.PADAREA && !fusion) {
+                                        pressed.remove(i)   // 「なぞってポインタ」がオフなら、真ん中の空白は何もしない
+                                    } else if (r.kind == KeyLayout.PADAREA) {
                                         pressed.remove(i)
                                         val t = Touch(i, p.x, p.y, now, PAD, 0).also { it.r = r }
                                         if (now - lastPadTap < 350) { t.drag = true; Keys.buttonDown(1) }
