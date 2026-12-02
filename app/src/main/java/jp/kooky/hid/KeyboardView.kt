@@ -327,7 +327,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 // 画面の作り直しなどで途中で止まっても、押しっぱなしが iPad に残らないように必ず全部離す
                 try { awaitPointerEventScope {
                     val ts = HashMap<PointerId, Touch>()
-                    var accX = 0f; var accY = 0f; var accS = 0f
+                    var accX = 0f; var accY = 0f; var accS = 0f; var accH = 0f
                     var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
                     var lastPadTap = 0L   // 真ん中のパッドを最後にタップした時刻（すぐ触れ直すとドラッグ）
                     var lastLayerTap = 0L // 記号キーを最後にタップした時刻（すぐもう一度で固定）
@@ -432,13 +432,19 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     val dy = c.position.y - c.previousPosition.y
                                     val pads = ts.values.count { it.mode == PAD }
                                     if (pads >= 2) {
-                                        // 2本指：スクロール（指それぞれの動きの平均）
+                                        // 2本指：縦と横のスクロール（指それぞれの動きの平均）
                                         accS += dy / dens * stNow.scrollSpeed / pads
+                                        accH += dx / dens * stNow.scrollSpeed / pads
                                         val stepDp = 12f
                                         val steps = (accS / stepDp).toInt()
                                         if (steps != 0) {
                                             accS -= steps * stepDp
                                             Keys.scroll(if (stNow.scrollInvert) steps else -steps)
+                                        }
+                                        val hsteps = (accH / stepDp).toInt()
+                                        if (hsteps != 0) {
+                                            accH -= hsteps * stepDp
+                                            Keys.hscroll(if (stNow.scrollInvert) hsteps else -hsteps)
                                         }
                                     } else {
                                         accX += dx / dens * stNow.pointerSpeed

@@ -62,6 +62,8 @@ object Hid {
         0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75, 0x01, 0x81, 0x02,
         0x95, 0x01, 0x75, 0x05, 0x81, 0x01,
         0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,
+        // 横スクロール（AC Pan）
+        0x05, 0x0C, 0x0A, 0x38, 0x02, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06,
         0xC0,
         0xC0,
     ).map { it.toByte() }.toByteArray()
@@ -174,7 +176,7 @@ object Hid {
         }
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
-            val size = if (id.toInt() == ID_MOUSE) 4 else 8
+            val size = if (id.toInt() == ID_MOUSE) 5 else 8
             try { hid?.replyReport(device, type, id, ByteArray(size)) } catch (_: Exception) {}
         }
 
@@ -251,13 +253,15 @@ object Hid {
         send(ID_KEYBOARD, b)
     }
 
-    fun mouse(buttons: Int, dx: Int, dy: Int, wheel: Int) {
-        var x = dx; var y = dy; var w = wheel
+    /** マウス：ボタン・横・縦・ホイール（縦スクロール）・パン（横スクロール） */
+    fun mouse(buttons: Int, dx: Int, dy: Int, wheel: Int, pan: Int = 0) {
+        var x = dx; var y = dy; var w = wheel; var h = pan
         do {
-            val sx = x.coerceIn(-127, 127); val sy = y.coerceIn(-127, 127); val sw = w.coerceIn(-127, 127)
-            send(ID_MOUSE, byteArrayOf(buttons.toByte(), sx.toByte(), sy.toByte(), sw.toByte()))
-            x -= sx; y -= sy; w -= sw
-        } while (x != 0 || y != 0 || w != 0)
+            val sx = x.coerceIn(-127, 127); val sy = y.coerceIn(-127, 127)
+            val sw = w.coerceIn(-127, 127); val sh = h.coerceIn(-127, 127)
+            send(ID_MOUSE, byteArrayOf(buttons.toByte(), sx.toByte(), sy.toByte(), sw.toByte(), sh.toByte()))
+            x -= sx; y -= sy; w -= sw; h -= sh
+        } while (x != 0 || y != 0 || w != 0 || h != 0)
     }
 
     /**
