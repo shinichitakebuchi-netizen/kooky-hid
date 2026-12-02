@@ -49,13 +49,15 @@ object KeyLayout {
         Def("", 0, 2f, kind = ARROWS),
     )
 
-    private val bigEnter = Def("⏎", HidKeys.ENTER, 2f, tall = true)
-    private val underEnter = Def("", 0, 2f, kind = GAP)   // ⏎ が下にのびてくる場所
+    // 段のずれ（ふつうのキーボードと同じ）：1 の段を基準に、Q は 0.5、A は 0.75、Z は 1.25 キー右から始まる
+    private fun gapOf(w: Float) = Def("", 0, w, kind = GAP)
+    private val bigEnter = Def("⏎", HidKeys.ENTER, 1.5f, tall = true)
+    private val underEnter = gapOf(1.5f)   // ⏎ が下にのびてくる場所
 
     private fun lettersRows(): List<List<Def>> = listOf(
-        letters("qwertyuiop") + bigEnter,
-        listOf(Def("記号", 0, 1f, kind = LAYER)) + letters("asdfghjkl") + underEnter,
-        listOf(mod("⇧", HidKeys.SHIFT, 2.5f)) + letters("zxcvbnm") + mod("⇧", HidKeys.SHIFT, 2.5f),
+        listOf(gapOf(0.5f)) + letters("qwertyuiop") + bigEnter,
+        listOf(Def("記号", 0, 0.75f, kind = LAYER)) + letters("asdfghjkl") + gapOf(0.75f) + underEnter,
+        listOf(mod("⇧", HidKeys.SHIFT, 1.25f)) + letters("zxcvbnm") + mod("⇧", HidKeys.SHIFT, 3.75f),
     )
 
     // ── US配列 ──
@@ -71,15 +73,16 @@ object KeyLayout {
             sy("-", 0x2D), k("⌫", HidKeys.BACKSPACE),
         ),
         listOf(
+            gapOf(0.5f),
             sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
             sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
             bigEnter,
         ),
         listOf(
-            Def("ABC", 0, 1f, kind = LAYER),
+            Def("ABC", 0, 0.75f, kind = LAYER),
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
-            underEnter,
+            gapOf(0.75f), underEnter,
         ),
     )
 
@@ -96,15 +99,16 @@ object KeyLayout {
             sy("=", 0x2D, true), sy("~", 0x2E, true), k("⌫", HidKeys.BACKSPACE),
         ),
         listOf(
+            gapOf(0.5f),
             sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
             sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
             bigEnter,
         ),
         listOf(
-            Def("ABC", 0, 1f, kind = LAYER),
+            Def("ABC", 0, 0.75f, kind = LAYER),
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
-            underEnter,
+            gapOf(0.75f), underEnter,
         ),
     )
 
