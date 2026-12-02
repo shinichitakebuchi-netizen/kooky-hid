@@ -528,14 +528,18 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
-    // 分割のとき：いちばん長い段＋真ん中のすき間（gapW）を全体の幅にして、各段の真ん中（flex）で残りをうめる
+    // 分割のとき：左手側は左端から、右手側は真ん中のすき間（gapW）のすぐ右から、どの段も同じ位置で始める
+    // （Y・H・N が縦にそろう。参考にした折りたたみキーボードと同じ）
     val split = rows.any { r -> r.any { it.flex } }
-    val total = if (split) rows.maxOf { r -> r.filter { !it.flex }.sumOf { it.w.toDouble() } }.toFloat() + gapW else 0f
+    fun leftW(r: List<KeyLayout.Def>) = r.takeWhile { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
+    fun rightW(r: List<KeyLayout.Def>) = r.dropWhile { !it.flex }.drop(1).sumOf { it.w.toDouble() }.toFloat()
+    val maxL = if (split) rows.maxOf { leftW(it) } else 0f
+    val total = if (split) maxL + gapW + rows.maxOf { rightW(it) } else 0f
     rows.forEachIndexed { ri, row ->
         val h = rowH[ri]
         val fixed = row.filter { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
         val unit = if (split) W / total else W / fixed
-        val flexW = if (split) (total - fixed) else 0f
+        val flexW = if (split) (maxL + gapW - leftW(row)) else 0f
         var x = 0f
         for (d in row) {
             val w = (if (d.flex) flexW else d.w) * unit

@@ -137,7 +137,7 @@ object KeyLayout {
 
     // ── 分割（親指打ち）：左右に分けて、真ん中をあける ──
     private fun flexOf(kind: Int, label: String = "") = Def(label, 0, 0f, kind = kind, flex = true)
-    private val bsS = backspace.copy(w = 1.5f)
+    private val bsS = backspace.copy(w = 1f)
     private val enterS = bigEnter.copy(w = 1.5f)
     private val underS = gapOf(1.5f)
     private val upS = Def("↑", HidKeys.UP, 1f, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑")
@@ -146,29 +146,30 @@ object KeyLayout {
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
         k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.25f),
         flexOf(PADAREA),
-        k("space", HidKeys.SPACE, w = 3f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
+        // 右のスペースはなくして、そこもタッチパッドに
+        Def("", 0, 2f, kind = PADAREA), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
     ) + lowArrows.map { it.copy(w = 1f) }
 
     private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(PADAREA) +
-        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), upS)
+        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), gapOf(1f), upS)   // ↑ は ↓ の真上
 
     private fun splitRows(jisLayout: Boolean, symbols: Boolean): List<List<Def>> {
         val top: List<List<Def>> = if (!symbols) {
             val nums = (if (jisLayout) jisNumbers else usNumbers).filter { it.kind != GAP }
             // nums = esc, 1〜0, ー, ⌫
             listOf(
-                nums.take(6) + flexOf(GAP) + nums.subList(6, nums.size - 1) + bsS,
+                nums.take(6) + flexOf(GAP) + gapOf(0.5f) + nums.subList(6, nums.size - 1) + bsS,
                 listOf(tab) + letters("qwert") + flexOf(PADAREA) + letters("yuiop") + enterS,
                 listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) +
-                    letters("hjkl") + underS,
+                    letters("hjkl") + gapOf(1f) + underS,
             )
         } else {
             val its = if (jisLayout) jisSymItems else usSymItems
             listOf(
-                listOf(esc) + its[0].take(5) + flexOf(GAP) + its[0].drop(5) + bsS,
+                listOf(esc) + its[0].take(5) + flexOf(GAP) + gapOf(0.5f) + its[0].drop(5) + bsS,
                 listOf(tab) + its[1].take(5) + flexOf(PADAREA) + its[1].drop(5) + enterS,
                 listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) +
-                    its[2].drop(5) + underS,
+                    its[2].drop(5) + gapOf(1f) + underS,
             )
         }
         return top + listOf(splitZ(), splitBottom())

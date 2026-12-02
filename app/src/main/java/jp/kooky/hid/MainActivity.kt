@@ -223,6 +223,11 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStat
             ) { Box(Modifier.size(10.dp).clip(CircleShape).background(ui.ok)) }
             Spacer(Modifier.width(6.dp))
             val typed = Keys.typed
+            // キータブでは、上の帯にショートカット（すべて選択・コピーなど）も並べる
+            if (tab == 1) {
+                Box(Modifier.weight(1.3f)) { ShortcutRow(ui) }
+                Spacer(Modifier.width(6.dp))
+            }
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(ui.area)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -425,12 +430,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.NavRows(
 @Composable
 private fun ShortcutRow(ui: Ui) {
     val items = listOf(
+        "すべて選択" to (HidKeys.CMD to HidKeys.letter('a')),
         "コピー" to (HidKeys.CMD to HidKeys.letter('c')),
         "貼り付け" to (HidKeys.CMD to HidKeys.letter('v')),
         "切り取り" to (HidKeys.CMD to HidKeys.letter('x')),
         "取り消し" to (HidKeys.CMD to HidKeys.letter('z')),
         "やり直し" to ((HidKeys.CMD or HidKeys.SHIFT) to HidKeys.letter('z')),
-        "すべて選択" to (HidKeys.CMD to HidKeys.letter('a')),
         "検索" to (HidKeys.CMD to HidKeys.letter('f')),
         "太字" to (HidKeys.CMD to HidKeys.letter('b')),
         "入力切替" to (HidKeys.CTRL to HidKeys.SPACE),
