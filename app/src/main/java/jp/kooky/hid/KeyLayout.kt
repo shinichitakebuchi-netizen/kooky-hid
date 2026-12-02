@@ -20,6 +20,7 @@ object KeyLayout {
     const val LAYER = 6    // 「記号」の面に切り替える
     const val FN = 7       // fn（iPadには送らない。押している間の意味を変える）
     const val ARROWPAD = 8 // 矢印キー（Z段から一番下まで、2段ぶんの大きさ）
+    const val PADAREA = 9  // 分割のときの真ん中：なぞるとトラックパッド、タップでクリック
 
     data class Def(
         val label: String,
@@ -31,6 +32,7 @@ object KeyLayout {
         val tall: Boolean = false,   // 下の段までのびる（縦2段ぶんの ⏎）
         val fnCode: Int = 0,         // fn のときに送るキー
         val fnLabel: String = "",
+        val flex: Boolean = false,   // 分割のときの真ん中のすき間（段ごとの残りの幅を全部うめる）
     )
 
     private fun k(label: String, code: Int, shifted: String = "", w: Float = 1f) = Def(label, code, w, shifted)
@@ -91,42 +93,90 @@ object KeyLayout {
 
     // ── US配列 ──
     private val usNumbers = numbers(listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")"), "_")
-    private val usSym = listOf(
-        listOf(esc) + listOf(
+    private val usSymItems = listOf(
+        listOf(
             sy("!", 0x1E, true), sy("@", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
             sy("^", 0x23, true), sy("&", 0x24, true), sy("*", 0x25, true), sy("(", 0x26, true), sy(")", 0x27, true),
             sy("-", 0x2D),
-        ) + backspace,
-        listOf(tab, gapOf(0.5f)) + listOf(
+        ),
+        listOf(
             sy("[", 0x2F), sy("]", 0x30), sy("{", 0x2F, true), sy("}", 0x30, true), sy("\\", 0x31),
             sy("|", 0x31, true), sy("`", 0x35), sy("~", 0x35, true), sy("_", 0x2D, true), sy("+", 0x2E, true),
-        ) + bigEnter,
-        listOf(Def("ABC", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + listOf(
+        ),
+        listOf(
             sy(";", 0x33), sy(":", 0x33, true), sy("'", 0x34), sy("\"", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("=", 0x2E),
-        ) + underEnter,
+        ),
     )
+    private val usSym = symRows(usSymItems)
 
     // ── JIS配列 ──
     private val jisNumbers = numbers(listOf("!", "\"", "#", "$", "%", "&", "'", "(", ")", ""), "=")
-    private val jisSym = listOf(
-        listOf(esc) + listOf(
+    private val jisSymItems = listOf(
+        listOf(
             sy("!", 0x1E, true), sy("\"", 0x1F, true), sy("#", 0x20, true), sy("$", 0x21, true), sy("%", 0x22, true),
             sy("&", 0x23, true), sy("'", 0x24, true), sy("(", 0x25, true), sy(")", 0x26, true),
             sy("=", 0x2D, true), sy("~", 0x2E, true),
-        ) + backspace,
-        listOf(tab, gapOf(0.5f)) + listOf(
+        ),
+        listOf(
             sy("@", 0x2F), sy("`", 0x2F, true), sy("[", 0x30), sy("{", 0x30, true), sy("]", 0x32),
             sy("}", 0x32, true), sy("\\", 0x87), sy("_", 0x87, true), sy("^", 0x2E), sy("¥", 0x89),
-        ) + bigEnter,
-        listOf(Def("ABC", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + listOf(
+        ),
+        listOf(
             sy(";", 0x33), sy("+", 0x33, true), sy(":", 0x34), sy("*", 0x34, true),
             sy(",", 0x36), sy(".", 0x37), sy("/", 0x38), sy("?", 0x38, true), sy("|", 0x89, true),
-        ) + underEnter,
+        ),
+    )
+    private val jisSym = symRows(jisSymItems)
+
+    private fun symRows(items: List<List<Def>>): List<List<Def>> = listOf(
+        listOf(esc) + items[0] + backspace,
+        listOf(tab, gapOf(0.5f)) + items[1] + bigEnter,
+        listOf(Def("ABC", 0, 2.25f, kind = LAYER), gapOf(0.75f)) + items[2] + underEnter,
     )
 
-    /** 5段：数字（記号）・Q段・A段・Z段・一番下 */
-    fun rows(jisLayout: Boolean, symbols: Boolean = false): List<List<Def>> {
+    // ── 分割（親指打ち）：左右に分けて、真ん中をあける ──
+    private fun flexOf(kind: Int, label: String = "") = Def(label, 0, 0f, kind = kind, flex = true)
+    private val bsS = backspace.copy(w = 1.5f)
+    private val enterS = bigEnter.copy(w = 1.5f)
+    private val underS = gapOf(1.5f)
+    private val upS = Def("↑", HidKeys.UP, 1f, fnCode = HidKeys.PAGE_UP, fnLabel = "pg↑")
+
+    private fun splitBottom(): List<Def> = listOf(
+        mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
+        k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.25f),
+        flexOf(CLICK, "●"),
+        k("space", HidKeys.SPACE, w = 3f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
+    ) + lowArrows.map { it.copy(w = 1f) }
+
+    private fun splitZ(): List<Def> = listOf(mod("⇧", HidKeys.SHIFT, 2.25f)) + letters("zxcvb") + flexOf(PADAREA) +
+        letters("nm") + listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), upS)
+
+    private fun splitRows(jisLayout: Boolean, symbols: Boolean): List<List<Def>> {
+        val top: List<List<Def>> = if (!symbols) {
+            val nums = (if (jisLayout) jisNumbers else usNumbers).filter { it.kind != GAP }
+            // nums = esc, 1〜0, ー, ⌫
+            listOf(
+                nums.take(6) + flexOf(GAP) + nums.subList(6, nums.size - 1) + bsS,
+                listOf(tab) + letters("qwert") + flexOf(PADAREA) + letters("yuiop") + enterS,
+                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA, "パッド") +
+                    letters("hjkl") + underS,
+            )
+        } else {
+            val its = if (jisLayout) jisSymItems else usSymItems
+            listOf(
+                listOf(esc) + its[0].take(5) + flexOf(GAP) + its[0].drop(5) + bsS,
+                listOf(tab) + its[1].take(5) + flexOf(PADAREA) + its[1].drop(5) + enterS,
+                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA, "パッド") +
+                    its[2].drop(5) + underS,
+            )
+        }
+        return top + listOf(splitZ(), splitBottom())
+    }
+
+    /** 5段：数字（記号）・Q段・A段・Z段・一番下。split=true なら左右に分けた形 */
+    fun rows(jisLayout: Boolean, symbols: Boolean = false, split: Boolean = false): List<List<Def>> {
+        if (split) return splitRows(jisLayout, symbols)
         val letterRows = lettersRows()
         val mid = if (symbols) (if (jisLayout) jisSym else usSym) + listOf(letterRows[2])
         else listOf(if (jisLayout) jisNumbers else usNumbers) + letterRows

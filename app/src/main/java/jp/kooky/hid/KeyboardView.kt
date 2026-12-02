@@ -276,13 +276,13 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp)) {
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
-        val rows = KeyLayout.rows(st.jis, symbols)
+        val rows = KeyLayout.rows(st.jis, symbols, st.split)
         val rowH: List<Float> = if (wide) {
             val ws = rows.indices.map { if (it == 0) 0.85f else 1f }
             ws.map { it / ws.sum() * H }
         } else rows.indices.map { (if (it == 0) 44f else 50f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
-        val rects = remember(st.jis, symbols, W, H, wide) { buildRects(rows, rowH, top0, W, st.gapW) }
+        val rects = remember(st.jis, symbols, W, H, wide, st.split, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
         val half = W / 2
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
         val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
@@ -351,7 +351,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     val code = if (Keys.fn != Keys.OFF && r.fnCode != 0) r.fnCode else r.code
                                     ui.buzz()
                                     pressed.add(i)
-                                    if (r.kind == KeyLayout.ARROWPAD) {
+                                    if (r.kind == KeyLayout.PADAREA) {
+                                        pressed.remove(i)
+                                        ts[c.id] = Touch(i, p.x, p.y, now, PAD, 0)
+                                        padActive = true
+                                    } else if (r.kind == KeyLayout.ARROWPAD) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
                                     } else if (fusion && r.zone && !KeyCalib.running) {
                                         val t = Touch(i, p.x, p.y, now, PENDING, code)
@@ -421,6 +425,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 if (t != null) {
                                     pressed.remove(t.i)
                                     val r = rects[t.i]
+                                    // 真ん中のパッドを、動かさずに軽くタップ → クリック
+                                    if (r.kind == KeyLayout.PADAREA && now - t.t0 < 300 &&
+                                        hypot(c.position.x - t.sx, c.position.y - t.sy) < slop) {
+                                        Keys.click(1)
+                                    }
                                     when (t.mode) {
                                         PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code); lastKey = now }   // タップ → キーを打つ
                                         AP_WAIT -> { Keys.down(t.code); Keys.up(t.code) }                    // 矢印パッドのタップ
@@ -466,6 +475,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val base = when (r.kind) {
                     KeyLayout.MOD, KeyLayout.FN -> ui.area
                     KeyLayout.CLICK -> ui.accent.copy(alpha = 0.35f)
+                    KeyLayout.PADAREA -> ui.area.copy(alpha = 0.6f)
                     KeyLayout.LAYER -> if (symbols) ui.accent.copy(alpha = 0.5f) else ui.area
                     else -> ui.raised
                 }
@@ -510,16 +520,20 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
-    fun wOf(d: KeyLayout.Def) = d.w
+    // 分割のとき：いちばん長い段＋真ん中のすき間（gapW）を全体の幅にして、各段の真ん中（flex）で残りをうめる
+    val split = rows.any { r -> r.any { it.flex } }
+    val total = if (split) rows.maxOf { r -> r.filter { !it.flex }.sumOf { it.w.toDouble() } }.toFloat() + gapW else 0f
     rows.forEachIndexed { ri, row ->
         val h = rowH[ri]
-        val sum = row.sumOf { wOf(it).toDouble() }.toFloat()
-        val unit = W / sum
+        val fixed = row.filter { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
+        val unit = if (split) W / total else W / fixed
+        val flexW = if (split) (total - fixed) else 0f
         var x = 0f
         for (d in row) {
-            val w = wOf(d) * unit
+            val w = (if (d.flex) flexW else d.w) * unit
             when {
                 d.kind == KeyLayout.GAP -> {}
+                d.kind == KeyLayout.PADAREA -> out.add(KRect(0, d.label, "", d.kind, false, x, y, w, h))
                 d.kind == KeyLayout.ARROWS -> {
                     val t = w / 3
                     // fn のときは home / pg↑ / pg↓ / end（参考にしたキーボードと同じ）
