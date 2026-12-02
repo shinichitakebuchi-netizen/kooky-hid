@@ -291,7 +291,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         Box(
             Modifier.fillMaxSize().pointerInput(rects, st.fusion) {
                 val fusion = st.fusion
-                awaitPointerEventScope {
+                // 画面の作り直しなどで途中で止まっても、押しっぱなしが iPad に残らないように必ず全部離す
+                try { awaitPointerEventScope {
                     val ts = HashMap<PointerId, Touch>()
                     var accX = 0f; var accY = 0f; var accS = 0f
                     while (true) {
@@ -375,6 +376,10 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                             }
                         }
                     }
+                } } finally {
+                    Keys.releaseAll()
+                    pressed.clear()
+                    padActive = false
                 }
             }
         ) {

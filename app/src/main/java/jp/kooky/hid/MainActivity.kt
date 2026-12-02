@@ -203,8 +203,9 @@ private fun App(
 
 @Composable
 private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, onStatus: () -> Unit, onSettings: () -> Unit) {
+    // 高さは固定（打った文字が出ても、下のキーボードの大きさが変わらないように）
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (wide) 2.dp else 10.dp),
+        Modifier.fillMaxWidth().height(if (wide) 44.dp else 56.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val connected = Hid.status == Hid.Status.CONNECTED
