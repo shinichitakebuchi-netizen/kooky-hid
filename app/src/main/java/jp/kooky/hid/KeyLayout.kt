@@ -145,7 +145,7 @@ object KeyLayout {
     private fun splitBottom(): List<Def> = listOf(
         mod("ctrl", HidKeys.CTRL, 1f), mod("opt", HidKeys.ALT, 1f), mod("⌘", HidKeys.CMD, 1f),
         k("英数", HidKeys.EISU), k("space", HidKeys.SPACE, w = 3.25f),
-        flexOf(CLICK, "●"),
+        flexOf(PADAREA),
         k("space", HidKeys.SPACE, w = 3f), k("かな", HidKeys.KANA), Def("fn", 0, 1f, kind = FN),
     ) + lowArrows.map { it.copy(w = 1f) }
 
@@ -159,7 +159,7 @@ object KeyLayout {
             listOf(
                 nums.take(6) + flexOf(GAP) + nums.subList(6, nums.size - 1) + bsS,
                 listOf(tab) + letters("qwert") + flexOf(PADAREA) + letters("yuiop") + enterS,
-                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA, "パッド") +
+                listOf(Def("記号", 0, 1.75f, kind = LAYER)) + letters("asdfg") + flexOf(PADAREA) +
                     letters("hjkl") + underS,
             )
         } else {
@@ -167,7 +167,7 @@ object KeyLayout {
             listOf(
                 listOf(esc) + its[0].take(5) + flexOf(GAP) + its[0].drop(5) + bsS,
                 listOf(tab) + its[1].take(5) + flexOf(PADAREA) + its[1].drop(5) + enterS,
-                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA, "パッド") +
+                listOf(Def("ABC", 0, 1.75f, kind = LAYER)) + its[2].take(5) + flexOf(PADAREA) +
                     its[2].drop(5) + underS,
             )
         }

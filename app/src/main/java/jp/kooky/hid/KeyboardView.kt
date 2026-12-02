@@ -245,6 +245,7 @@ private const val HOLD_MS = 380L
 
 private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
     var noPad = false   // 速く打っている途中なので、動いてもトラックパッドにしない
+    var drag = false    // 真ん中のパッド：タップしてすぐもう一度触れた → 押したままドラッグ
     var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
     var ay = 0f
 }
@@ -319,6 +320,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     val ts = HashMap<PointerId, Touch>()
                     var accX = 0f; var accY = 0f; var accS = 0f
                     var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
+                    var lastPadTap = 0L   // 真ん中のパッドを最後にタップした時刻（すぐ触れ直すとドラッグ）
                     while (true) {
                         val deadline = ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.minOfOrNull { it.t0 + HOLD_MS }
                         val ev = if (deadline != null) {
@@ -353,7 +355,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     pressed.add(i)
                                     if (r.kind == KeyLayout.PADAREA) {
                                         pressed.remove(i)
-                                        ts[c.id] = Touch(i, p.x, p.y, now, PAD, 0)
+                                        val t = Touch(i, p.x, p.y, now, PAD, 0)
+                                        if (now - lastPadTap < 350) { t.drag = true; Keys.buttonDown(1) }
+                                        ts[c.id] = t
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
                                         ts[c.id] = Touch(i, p.x, p.y, now, AP_WAIT, padDir(r, qx, qy))
@@ -426,9 +430,12 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     pressed.remove(t.i)
                                     val r = rects[t.i]
                                     // 真ん中のパッドを、動かさずに軽くタップ → クリック
-                                    if (r.kind == KeyLayout.PADAREA && now - t.t0 < 300 &&
-                                        hypot(c.position.x - t.sx, c.position.y - t.sy) < slop) {
-                                        Keys.click(1)
+                                    if (r.kind == KeyLayout.PADAREA) {
+                                        if (t.drag) Keys.buttonUp(1)
+                                        else if (now - t.t0 < 300 && hypot(c.position.x - t.sx, c.position.y - t.sy) < slop) {
+                                            Keys.click(1)
+                                            lastPadTap = now
+                                        }
                                     }
                                     when (t.mode) {
                                         PENDING -> { press(r, t.code, t.sx, t.sy); release(r, t.code); lastKey = now }   // タップ → キーを打つ
@@ -459,6 +466,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 )
             }
             rects.forEachIndexed { i, r ->
+                if (r.kind == KeyLayout.PADAREA) return@forEachIndexed   // 真ん中のパッドは何も描かない
                 val isDown = i in pressed
                 val modState = when (r.kind) {
                     KeyLayout.MOD -> Keys.mods[r.code] ?: Keys.OFF
