@@ -427,8 +427,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     continue
                                 }
                                 val left = p.x < half
-                                val qx = p.x - (if (left) stNow.lDx else stNow.rDx) * dens
-                                val qy = p.y - (if (left) stNow.lDy else stNow.rDy) * dens
+                                // 押す位置の調整（精度テスト）はなくしたので、触れた場所そのままで判定する
+                                val qx = p.x
+                                val qy = p.y
                                 val rs = rectsNow
                                 val i = rs.indexOfFirst { it.contains(qx, qy) }
                                 if (i >= 0) {

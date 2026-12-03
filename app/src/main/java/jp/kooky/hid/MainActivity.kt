@@ -727,17 +727,6 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                 }
                 Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。なぞっている間は、左右の端にクリックのボタンが出ます。")
 
-                Section(ui, "押す位置の調整")
-                Group(ui) {
-                    ValueRow(ui, "左手", "左右${signed(st.lDx)}・上下${signed(st.lDy)}dp")
-                    Sep(ui)
-                    ValueRow(ui, "右手", "左右${signed(st.rDx)}・上下${signed(st.rDy)}dp")
-                    Sep(ui)
-                    LinkRow(ui, "精度テストをはじめる", startTest)
-                    Sep(ui)
-                    LinkRow(ui, "初期に戻す") { update(st.copy(lDx = 0, lDy = 0, rDx = 0, rDy = 0)) }
-                }
-                Foot(ui, "お手本の文を打つと、押す位置のずれを左手・右手それぞれ調べて合わせます。テスト中はiPadに送りません。")
                 Spacer(Modifier.height(30.dp))
             }
             // ── 右の列：ポインタ・画面・アプリ ──
