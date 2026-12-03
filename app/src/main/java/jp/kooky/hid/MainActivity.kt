@@ -126,13 +126,13 @@ class MainActivity : ComponentActivity() {
     // 音量ボタン（鍵を開いている間だけ）
     //  クリック：＋＝左クリック、−＝右クリック（押している間はボタンを押したまま＝ドラッグもできる）
     //  ⏎：＋＝⏎（押している間は iPad 側で連続入力）
-    private fun volAction(keyCode: Int, down: Boolean, repeat: Int): Boolean {
-        val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
-        val dn = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
-        if (!up && !dn) return false
-        val st = Settings.load(Settings.prefs(this))
-        val a = if (up) st.volUp else st.volDn
-        val first = down && repeat == 0
+    // 長押しを割り当てたボタン：押したときは待って、0.5秒より前に離したら「短く押す」、0.5秒たったら「長押し」
+    private val volHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val volLongFired = HashMap<Int, Boolean>()
+    private val volLongRun = HashMap<Int, Runnable>()
+    private val VOL_LONG_MS = 500L
+
+    private fun runAct(a: Int, down: Boolean, first: Boolean): Boolean {
         when (a) {
             VolAct.NONE -> return false
             VolAct.CLICK -> if (first) Keys.volPress(1)
@@ -143,6 +143,41 @@ class MainActivity : ComponentActivity() {
                 if (k != 0) { if (first) Keys.down(k) else if (!down) Keys.up(k) }
                 else if (first) { val sc = VolAct.shortcut(a); if (sc != null) Keys.combo(sc.first, sc.second) }
             }
+        }
+        return true
+    }
+
+    /** 短く押したとき（押して離す）。「使わない」ならふつうに音量を変える */
+    private fun tapAct(a: Int, up: Boolean) {
+        if (a == VolAct.NONE) {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            am?.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                if (up) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+                android.media.AudioManager.FLAG_SHOW_UI)
+            return
+        }
+        runAct(a, true, true); runAct(a, false, false)
+    }
+
+    private fun volAction(keyCode: Int, down: Boolean, repeat: Int): Boolean {
+        val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+        val dn = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if (!up && !dn) return false
+        val st = Settings.load(Settings.prefs(this))
+        val a = if (up) st.volUp else st.volDn
+        val la = if (up) st.volUpLong else st.volDnLong
+        val first = down && repeat == 0
+        if (la == 0) return runAct(a, down, first)   // 長押しなし：今まで通り押した瞬間に動く
+        if (first) {
+            volLongFired[keyCode] = false
+            val r = Runnable { volLongFired[keyCode] = true; runAct(la, true, true) }
+            volLongRun[keyCode] = r
+            volHandler.postDelayed(r, VOL_LONG_MS)
+        } else if (!down) {
+            volLongRun.remove(keyCode)?.let { volHandler.removeCallbacks(it) }
+            if (volLongFired[keyCode] == true) runAct(la, false, false)   // 長押しの動きを離す（⏎ などの押しっぱなしを終える）
+            else tapAct(a, up)
+            volLongFired[keyCode] = false
         }
         return true
     }
@@ -681,6 +716,7 @@ internal object VolAct {
         else -> null
     }
     fun name(a: Int) = names.getOrElse(a) { names[0] }
+    fun longName(a: Int) = if (a == 0) "なし" else name(a)
 }
 
 // ── 設定（iOS の設定アプリと同じ、グループ分けしたカードの形。横向きなので左右2列） ──
@@ -715,6 +751,10 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     NavRow(ui, "音量＋ボタン", VolAct.name(st.volUp)) { page = "volUp" }
                     Sep(ui)
                     NavRow(ui, "音量−ボタン", VolAct.name(st.volDn)) { page = "volDn" }
+                    Sep(ui)
+                    NavRow(ui, "音量＋の長押し", VolAct.longName(st.volUpLong)) { page = "volUpLong" }
+                    Sep(ui)
+                    NavRow(ui, "音量−の長押し", VolAct.longName(st.volDnLong)) { page = "volDnLong" }
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
@@ -772,6 +812,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
 private fun SettingsPage(ui: Ui, st: Settings, update: (Settings) -> Unit, page: String, back: () -> Unit) {
     val title = when (page) {
         "gap" -> "真ん中のすき間"; "volUp" -> "音量＋ボタン"; "volDn" -> "音量−ボタン"
+        "volUpLong" -> "音量＋の長押し"; "volDnLong" -> "音量−の長押し"
         "slop" -> "なぞる判定"; else -> "ポインタ・スクロールの速さ"
     }
     Box(Modifier.fillMaxSize().background(ui.c.grouped).pointerInput(Unit) { detectTapGestures { } }) {
@@ -788,15 +829,19 @@ private fun SettingsPage(ui: Ui, st: Settings, update: (Settings) -> Unit, page:
                         Section(ui, "分割のとき")
                         Group(ui) { SliderRow(ui, "真ん中のすき間（キー何個分か）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) } }
                     }
-                    "volUp", "volDn" -> {
-                        Section(ui, "押したときの動き")
+                    "volUp", "volDn", "volUpLong", "volDnLong" -> {
+                        val long = page.endsWith("Long")
+                        Section(ui, if (long) "0.5秒押し続けたときの動き" else "押したときの動き")
                         Group(ui) {
-                            val cur = if (page == "volUp") st.volUp else st.volDn
-                            VolAct.names.forEachIndexed { i, n ->
+                            val cur = when (page) { "volUp" -> st.volUp; "volDn" -> st.volDn; "volUpLong" -> st.volUpLong; else -> st.volDnLong }
+                            VolAct.names.forEachIndexed { i, n0 ->
+                                val n = if (long && i == 0) "なし" else n0
                                 if (i > 0) Sep(ui)
                                 Row(
                                     Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                                        .clickable { update(if (page == "volUp") st.copy(volUp = i) else st.copy(volDn = i)) }
+                                        .clickable { update(when (page) {
+                                            "volUp" -> st.copy(volUp = i); "volDn" -> st.copy(volDn = i)
+                                            "volUpLong" -> st.copy(volUpLong = i); else -> st.copy(volDnLong = i) }) }
                                         .padding(end = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -805,7 +850,7 @@ private fun SettingsPage(ui: Ui, st: Settings, update: (Settings) -> Unit, page:
                                 }
                             }
                         }
-                        Foot(ui, "⏎・⌫・スペース・矢印は、押している間 iPad 側で連続入力になります。")
+                        Foot(ui, if (long) "長押しを割り当てると、短く押したときの動きは指を離したときに送ります。" else "⏎・⌫・スペース・矢印は、押している間 iPad 側で連続入力になります。")
                     }
                     "slop" -> {
                         Section(ui, "なぞってポインタ")
