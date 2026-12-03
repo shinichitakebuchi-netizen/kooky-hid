@@ -58,6 +58,7 @@ internal class KRect(
     val fnCode: Int = 0,         // fn のときに送るキー
     val fnLabel: String = "",
     val mod: Int = 0,            // ショートカットのときに一緒に押す修飾キー
+    val lPart: Int = 0,          // L字の ⏎：1＝上の横長の部分、2＝下に伸ばした部分
 ) {
     val cx get() = x + w / 2
     val cy get() = y + h / 2
@@ -634,7 +635,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
             }
             rects.forEachIndexed { i, r ->
                 if (r.kind == KeyLayout.PADAREA) return@forEachIndexed   // 真ん中のパッドは何も描かない
-                val isDown = i in pressed
+                val isDown = i in pressed || (r.lPart > 0 && pressed.any { rects.getOrNull(it)?.lPart ?: 0 > 0 })
                 val modState = when (r.kind) {
                     KeyLayout.MOD -> Keys.mods[r.code] ?: Keys.OFF
                     KeyLayout.FN -> Keys.fn
@@ -689,7 +690,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         .offset { IntOffset(r.x.roundToInt(), r.y.roundToInt()) }
                         .size((r.w / dens).dp, (r.h / dens).dp)
                         .padding(horizontal = 4.dp, vertical = 3.dp)   // キーの左右のすき間を広めに
-                        .shadow(1.dp, RoundedCornerShape(7.dp))        // iOS のキーの下の細い影
+                        .then(if (r.lPart > 0) Modifier else Modifier.shadow(1.dp, RoundedCornerShape(7.dp)))   // iOS のキーの下の細い影（L字の ⏎ は重ねるので影なし）
                         .clip(RoundedCornerShape(7.dp))
                         .background(bgCol)
                         .then(if (modState == Keys.LOCK) Modifier.border(2.dp, c.tint, RoundedCornerShape(7.dp)) else Modifier),
@@ -777,6 +778,15 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     h * 0.8f + rowH[ri + 1],
                     zone = zoneOf(ri, d),
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
+                // L字の ⏎：下に伸ばした部分は、上の段の上から始めて上の ⏎ と重ねる（つなぎ目が見えないように）
+                d.lExt && ri > 0 -> {
+                    val above = rowH[ri - 1]
+                    val top = out.indexOfLast { it.code == HidKeys.ENTER && it.y < y && it.x < x + w && it.x + it.w > x }
+                    if (top >= 0) { val t = out[top]; out[top] = KRect(t.code, t.label, t.shifted, t.kind, t.sh, t.x, t.y, t.w, t.h,
+                        zone = t.zone, fnCode = t.fnCode, fnLabel = t.fnLabel, mod = t.mod, lPart = 1) }
+                    out.add(KRect(d.code, "", "", d.kind, false, x, y - above, w, h + above,
+                        zone = zoneOf(ri, d), lPart = 2))
+                }
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
                     zone = zoneOf(ri, d),
                     fnCode = d.fnCode, fnLabel = d.fnLabel, mod = d.mod))

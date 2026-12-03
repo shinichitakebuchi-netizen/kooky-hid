@@ -35,6 +35,7 @@ object KeyLayout {
         val fnLabel: String = "",
         val flex: Boolean = false,   // 分割のときの真ん中のすき間（段ごとの残りの幅を全部うめる）
         val mod: Int = 0,            // SHORT のときに一緒に押す修飾キー
+        val lExt: Boolean = false,   // すぐ上の段の ⏎ を下に伸ばした部分（L字の ⏎）
     )
 
     private fun k(label: String, code: Int, shifted: String = "", w: Float = 1f) = Def(label, code, w, shifted)
@@ -303,8 +304,9 @@ object KeyLayout {
                 listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + P + gapOf(2.25f) + letters("yuiop") + bsQ,
                 listOf(symL) + letters("asdfg") + P + gapOf(1.75f) + letters("hjkl") + enterA,
                 listOf(sh) + letters("zxcvb") + P + gapOf(1.25f) + letters("nm") +
-                    listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?", w = 1.75f),
-                        k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_", w = 1.75f)),
+                    listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?"),
+                        k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_"),
+                        Def("", HidKeys.ENTER, 1.5f, lExt = true)),   // 空いた右下まで ⏎ を伸ばす
             )
         }
         return top + listOf(s40Bottom())
