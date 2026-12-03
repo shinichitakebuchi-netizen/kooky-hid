@@ -740,8 +740,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 ) {
                     if (r.lPart == 0) {
                         val icon = keyIcon(label)
-                        if (icon != null) androidx.compose.material3.Icon(icon, null, Modifier.size(21.dp), tint = fgCol)
-                        else T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
+                        if (icon != null) androidx.compose.material3.Icon(icon, null, Modifier.size(20.dp), tint = fgCol)
+                        else T(label, ui.style(keyFontSize(label, r.kind), fgCol, false))
                     }   // L字の ⏎ は記号なし
                 }
             }
@@ -884,4 +884,14 @@ private fun keyIcon(label: String): androidx.compose.ui.graphics.vector.ImageVec
         "@lineend" -> I.LastPage
         else -> null
     }
+}
+
+// iPhone のキーボードに合わせた文字の大きさ（太さはすべてふつう。オンのときは色だけ変える）
+//  文字のキー（a・1・! など）：大きく／記号のキー（⇧ ⌫ ⏎ ⌘ 矢印など）：中くらい／文字の機能キー（space・英数・ctrl など）：小さめ
+private const val GLYPHS = "⇧⌫⏎⌘⇥⌦⇞⇟↑↓←→⌥"
+private fun keyFontSize(label: String, kind: Int): Int = when {
+    label.length == 1 && label[0] !in GLYPHS && (kind == KeyLayout.KEY || kind == KeyLayout.SYM) -> 21
+    label.isNotEmpty() && label.all { it in GLYPHS } -> 18
+    label.any { it in GLYPHS } -> 16   // ⌥← など
+    else -> 15
 }
