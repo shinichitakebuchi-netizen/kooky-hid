@@ -310,6 +310,27 @@ object KeyLayout {
         return top + listOf(s40Bottom())
     }
 
+    // ── 数字（テンキー）：左に移動（⇤ ⇥ ↑↓←→）、真ん中に数字、右に計算記号と ⌫・⏎ ──
+    // スプレッドシート向け：tab で右のセル、⇤（⇧tab）で左のセル、⏎ で次の行
+    fun numRows(jisLayout: Boolean): List<List<Def>> {
+        val C = HidKeys.CMD
+        fun d(n: Int) = Def("$n", if (n == 0) 0x27 else 0x1E + n - 1, 1f)
+        val g = gapOf(0.4f)
+        val star = if (jisLayout) sy2("*", 0x34, "", true) else sy2("*", 0x25, "", true)
+        val plus = if (jisLayout) sy2("+", 0x33, "", true) else sy2("+", 0x2E, "", true)
+        val eq = if (jisLayout) sy2("=", 0x2D, "", true) else sy2("=", 0x2E, "")
+        return listOf(
+            listOf(sc("⇤", HidKeys.SHIFT, HidKeys.TAB), kk("↑", HidKeys.UP), kk("⇥", HidKeys.TAB), g,
+                d(7), d(8), d(9), g, sy2("/", 0x38, ""), Def("⌫", HidKeys.BACKSPACE, 1f)),
+            listOf(kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT), g,
+                d(4), d(5), d(6), g, star, sy2("-", 0x2D, "")),
+            listOf(sc("取り消す", C, 0x1D), sc("コピー", C, 0x06), sc("ペースト", C, 0x19), g,
+                d(1), d(2), d(3), g, plus, Def("⏎", HidKeys.ENTER, 1f, tall = true)),
+            listOf(kk("esc", HidKeys.ESC), sy2(",", 0x36, ""), sy2("%", 0x22, "", true), g,
+                d(0).copy(w = 2f), sy2(".", 0x37, ""), g, eq, gapOf(1f)),
+        )
+    }
+
     /** split=true なら左右に分けた形（split40 なら4段）、false なら一体型の4段。layer：0 ふつう・1 記号・2 fn */
     fun rows(jisLayout: Boolean, layer: Int = 0, split: Boolean = false, split40: Boolean = false): List<List<Def>> {
         if (split && split40) return split40Rows(jisLayout, layer)

@@ -305,13 +305,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp)) {
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
-        val rows = KeyLayout.rows(st.jis, layer, st.split, st.split40)
+        val num = Keys.numMode
+        val rows = if (num) KeyLayout.numRows(st.jis) else KeyLayout.rows(st.jis, layer, st.split, st.split40)
         val rowH: List<Float> = if (wide) {
             val ws = rows.indices.map { if (it == 0 && rows.size > 4) 0.85f else 1f }
             ws.map { it / ws.sum() * H }
         } else rows.indices.map { (if (it == 0) 44f else 50f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
-        val rects = remember(st.jis, layer, W, H, wide, st.split, st.split40, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
+        val rects = remember(st.jis, layer, W, H, wide, st.split, st.split40, st.splitGap, num) { buildRects(rows, rowH, top0, W, st.splitGap, num) }
         val half = W / 2
         // クリックボタンの場所：左右の端。上が左クリック、下が右クリック
         val btnW = 76f * dens
@@ -727,7 +728,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     }
 }
 
-private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float): List<KRect> {
+private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0: Float, W: Float, gapW: Float, noZone: Boolean = false): List<KRect> {
     val out = ArrayList<KRect>()
     var y = top0
     // 分割のとき：左手側は左端から、右手側は真ん中のすき間（gapW）のすぐ右から、どの段も同じ位置で始める
@@ -737,7 +738,7 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
     val arrowCodes = setOf(HidKeys.LEFT, HidKeys.RIGHT, HidKeys.UP, HidKeys.DOWN)
     // （iPadのポインタの出る位置は指定できないので、前と同じくキーボード全体＝文字の3段をなぞってポインタを出す）
     val zoneRows = if (rows.size == 4) 0..2 else 1..3
-    fun zoneOf(ri: Int, d: KeyLayout.Def) = ri in zoneRows && d.kind == KeyLayout.KEY && d.code !in arrowCodes
+    fun zoneOf(ri: Int, d: KeyLayout.Def) = !noZone && ri in zoneRows && d.kind == KeyLayout.KEY && d.code !in arrowCodes
     fun leftW(r: List<KeyLayout.Def>) = r.takeWhile { !it.flex }.sumOf { it.w.toDouble() }.toFloat()
     fun rightW(r: List<KeyLayout.Def>) = r.dropWhile { !it.flex }.drop(1).sumOf { it.w.toDouble() }.toFloat()
     val maxL = if (split) rows.maxOf { leftW(it) } else 0f

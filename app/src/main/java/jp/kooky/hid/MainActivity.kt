@@ -312,6 +312,10 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
         }
         Spacer(Modifier.width(4.dp))
         // iPadの操作（ホーム・アプリ切り替えなど）の帯を開く
+        // 数字（テンキー）の面との切り替え
+        if (connected) T(if (Keys.numMode) "ABC" else "123", ui.style(17, ui.c.tint),
+            Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.buzz(); Keys.numMode = !Keys.numMode }
+                .padding(horizontal = 10.dp, vertical = 8.dp))
         if (connected) T(if (ipadOpen) "iPad ▴" else "iPad ▾", ui.style(17, ui.c.tint),
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { onIpad() }.padding(horizontal = 10.dp, vertical = 8.dp))
         // iOS のツールバーと同じ、青い文字だけのボタン
