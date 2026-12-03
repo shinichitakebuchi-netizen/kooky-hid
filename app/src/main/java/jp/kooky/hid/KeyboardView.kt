@@ -288,7 +288,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     var showClick by remember { mutableStateOf(false) }
     var btnHeld by remember { mutableIntStateOf(0) }
     LaunchedEffect(padActive, btnHeld) {
-        if (btnHeld > 0) showClick = true
+        if (padActive || btnHeld > 0) showClick = true
         else { delay(CLICK_SHOW_MS); showClick = false }
     }
     val showClickNow by rememberUpdatedState(showClick)
@@ -361,7 +361,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         Box(
             // rects が変わっても（記号の面への切り替えなど）、押している指の追跡は続ける
             Modifier.fillMaxSize().pointerInput(st.fusion, W) {
-                val fusion = false   // キーボードをなぞってポインタにする機能はなくした（ポインタは左上のボタンを押している間だけ）
+                val fusion = st.fusion
                 // 画面の作り直しなどで途中で止まっても、押しっぱなしが iPad に残らないように必ず全部離す
                 try { awaitPointerEventScope {
                     val ts = HashMap<PointerId, Touch>()
@@ -408,19 +408,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         for (c in ev.changes) {
                             if (c.pressed && !c.previousPressed) {
                                 val p: Offset = c.position
-                                // トラックパッドモード（接続ボタンを押している間）：キーは打たない
-                                if (Keys.fullPad && !KeyCalib.running) {
-                                    if (p.x >= W - rcW && p.y >= H - rcH) {
-                                        ui.buzz()
-                                        Keys.volPress(2)   // 右クリック
-                                        ts[c.id] = Touch(-1, p.x, p.y, now, BTN, 0)
-                                    } else {
-                                        ts[c.id] = Touch(-1, p.x, p.y, now, FWAIT, 0)
-                                    }
-                                    c.consume()
-                                    continue
-                                }
-                                if (showClickNow && !Keys.fullPad && !KeyCalib.running) {
+                                if ((showClickNow || Keys.fullPad) && !KeyCalib.running) {
                                     val b = clickBtnAt(p.x, p.y)
                                     if (b != 0) {
                                         ui.buzz()
@@ -430,6 +418,12 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         c.consume()
                                         continue
                                     }
+                                }
+                                // トラックパッド（固定）：どこをなぞってもポインタ。タップではクリックしない（クリックは左右のボタン）
+                                if (Keys.fullPad && !KeyCalib.running) {
+                                    ts[c.id] = Touch(-1, p.x, p.y, now, PAD, 0)
+                                    c.consume()
+                                    continue
                                 }
                                 val left = p.x < half
                                 val qx = p.x - (if (left) stNow.lDx else stNow.rDx) * dens
@@ -629,7 +623,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
             // フュージョンの範囲（なぞっている間だけ、枠を出す）
-            if (false && padActive && zoneBottom > zoneTop) {
+            if (st.fusion && padActive && !Keys.fullPad && zoneBottom > zoneTop) {
                 Box(
                     Modifier.offset { IntOffset(0, zoneTop.roundToInt()) }
                         .size((W / dens).dp, ((zoneBottom - zoneTop) / dens).dp)
@@ -706,15 +700,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val c = ui.c
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(c.kb)
                     .border(2.dp, c.tint, RoundedCornerShape(12.dp))) {
-                    // 右下：副ボタン（右クリック）。文字ではなくマウスの形で、右側だけ色をつける
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).size((rcW / dens).dp, (rcH / dens).dp).padding(8.dp)
-                            .shadow(1.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(c.keyL),
-                        contentAlignment = Alignment.Center,
-                    ) { MouseGlyph(c.keyText, c.tint, right = true) }
                 }
             }
-            if (showClick && !Keys.fullPad) {
+            if (showClick || Keys.fullPad) {
                 val c = ui.c
                 for (side in 0..1) {
                     val x = if (side == 0) 0f else W - btnW

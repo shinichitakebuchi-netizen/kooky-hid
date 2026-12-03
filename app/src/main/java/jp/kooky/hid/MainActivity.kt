@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
             VolAct.NONE -> return false
             VolAct.CLICK -> if (first) Keys.volPress(1)
             VolAct.RCLICK -> if (first) Keys.volPress(2)
-            VolAct.PAD -> if (down) { if (first) Keys.fullPad = true } else Keys.fullPad = false
+            VolAct.PAD -> if (first) Keys.fullPad = !Keys.fullPad
             else -> {
                 val k = VolAct.key(a)
                 if (k != 0) { if (first) Keys.down(k) else if (!down) Keys.up(k) }
@@ -261,14 +261,12 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 Modifier.height(38.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (padOn) ui.c.tint else ui.c.navFill)
                     .pointerInput(Unit) {
-                        detectTapGestures(onPress = {
-                            val t0 = android.os.SystemClock.uptimeMillis()
-                            Keys.fullPad = true
-                            ui.buzz()
-                            tryAwaitRelease()
-                            Keys.fullPad = false
-                            if (android.os.SystemClock.uptimeMillis() - t0 < 250) onStatusNow()
-                        })
+                        // 長押しかダブルタップでトラックパッド（固定）。トラックパッド中はタップで戻る。ふだんのタップは接続先
+                        detectTapGestures(
+                            onTap = { ui.buzz(); if (Keys.fullPad) Keys.fullPad = false else onStatusNow() },
+                            onDoubleTap = { ui.buzz(); Keys.fullPad = !Keys.fullPad },
+                            onLongPress = { ui.buzz(); Keys.fullPad = true },
+                        )
                     }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -663,7 +661,7 @@ internal object VolAct {
     val names = listOf(
         "使わない（ふつうの音量）", "クリック", "右クリック", "⏎ エンター", "⌫ 削除", "スペース", "tab", "esc",
         "かな／英数の切り替え", "コピー（⌘C）", "ペースト（⌘V）", "取り消す（⌘Z）", "↑", "↓", "ホーム画面（⌘H）",
-        "トラックパッド（押している間）",
+        "トラックパッドの切り替え",
     )
     fun key(a: Int): Int = when (a) {
         3 -> HidKeys.ENTER; 4 -> HidKeys.BACKSPACE; 5 -> HidKeys.SPACE; 6 -> HidKeys.TAB; 7 -> HidKeys.ESC
@@ -715,7 +713,15 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。左上の緑の点のボタンを押している間は、キーボード全体でポインタを動かせます（タップでクリック）。")
+                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。左上の緑の点のボタンを長押しかダブルタップすると、キーボード全体がトラックパッドになります。もう一度タップで戻ります。")
+
+                Section(ui, "なぞってポインタ")
+                Group(ui) {
+                    ToggleRow(ui, "文字の段と真ん中をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
+                    Sep(ui)
+                    NavRow(ui, "なぞる判定", "距離 ${String.format("%.0f", st.padSlop)}・${String.format("%.1f", st.padGuard)}秒") { page = "slop" }
+                }
+                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。なぞっている間は、左右の端にクリックのボタンが出ます。")
 
                 Section(ui, "押す位置の調整")
                 Group(ui) {
