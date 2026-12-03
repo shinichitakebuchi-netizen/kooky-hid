@@ -273,7 +273,7 @@ object KeyLayout {
 
     private fun split40Rows(jisLayout: Boolean, layer: Int): List<List<Def>> {
         val P = flexOf(PADAREA)
-        val symL = Def("記号", L_SYM, 1.75f, kind = LAYER)
+        val symL = gapOf(1.75f)   // 左の「記号」はなくした（インカメラにかかるため。記号は右下のキーで）
         val sh = mod("⇧", HidKeys.SHIFT, 2.25f)
         val enter2 = Def("⏎", HidKeys.ENTER, 2f)
         val top: List<List<Def>> = when (layer) {
