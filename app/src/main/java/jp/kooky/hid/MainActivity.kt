@@ -266,7 +266,6 @@ private fun App(
         Column(Modifier.fillMaxSize().background(ui.c.kb)) {
             TopBar(ui, wide, tab, { tab = it }, showTyped = true, onStatus = { showDevices = true }, onSettings = { showSettings = true },
                 onRotate = { update(st.copy(landscape = !st.landscape)) }, ipadOpen = showIpad, onIpad = { showIpad = !showIpad })
-            if (showIpad && Hid.status == Hid.Status.CONNECTED) IpadBar(ui) { showIpad = false }
             if (Hid.status != Hid.Status.CONNECTED) {
                 ConnectPanel(ui, askPermission, askDiscoverable, openBtSettings, onPick = { showDevices = true })
             }
@@ -302,11 +301,9 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                 Modifier.height(38.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (padOn) ui.c.tint else ui.c.navFill)
                     .pointerInput(Unit) {
-                        // タップ：接続先（トラックパッド中なら戻る）。長押し：iPadの操作（ホーム・アプリ切替など）
-                        // トラックパッドの切り替えは音量ボタンに割り当てる
+                        // タップ：接続先（トラックパッド中なら戻る）。トラックパッドの切り替えは音量ボタンに割り当てる
                         detectTapGestures(
                             onTap = { ui.buzz(); if (Keys.fullPad) Keys.fullPad = false else onStatusNow() },
-                            onLongPress = { ui.buzz(); onIpadNow() },
                         )
                     }
                     .padding(horizontal = 14.dp),
@@ -357,8 +354,6 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
         if (connected) T(if (Keys.numMode) "ABC" else "123", ui.style(17, ui.c.tint),
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { ui.buzz(); Keys.numMode = !Keys.numMode }
                 .padding(horizontal = 10.dp, vertical = 8.dp))
-        if (connected) T(if (ipadOpen) "iPad ▴" else "iPad ▾", ui.style(17, ui.c.tint),
-            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onIpad() }.padding(horizontal = 10.dp, vertical = 8.dp))
         // iOS のツールバーと同じ、青い文字だけのボタン
         T("設定", ui.style(17, ui.c.tint),
             Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSettings() }.padding(horizontal = 10.dp, vertical = 8.dp))
@@ -582,9 +577,20 @@ private fun ShortcutRow(ui: Ui, short: Boolean = false) {
         "入力切替" to (HidKeys.CTRL to HidKeys.SPACE),
         "アプリ切替" to (HidKeys.CMD to HidKeys.TAB),
     )
-    // 上の帯では「すべて選択・コピー・ペースト」の3つだけ
-    val items = if (short) all.take(3) else all
-    Row((if (short) Modifier else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
+    // 上の帯：「すべて選択・コピー・ペースト」が見えていて、横にスライドすると iPad の操作（ホーム・アプリ切替など）
+    val cmd = HidKeys.CMD
+    val ipad = listOf(
+        "ホーム" to (cmd to HidKeys.letter('h')),
+        "アプリ切替" to (cmd to HidKeys.TAB),
+        "検索" to (cmd to HidKeys.SPACE),
+        "Dock" to ((cmd or HidKeys.ALT) to HidKeys.letter('d')),
+        "スクリーンショット" to ((cmd or HidKeys.SHIFT) to 0x20),
+        "スクリーンショットを編集" to ((cmd or HidKeys.SHIFT) to 0x21),
+        "閉じる" to (cmd to HidKeys.letter('w')),
+    )
+    val items = if (short) all.take(3) + ipad else all
+    Row((if (short) Modifier.widthIn(max = 300.dp).horizontalScroll(rememberScrollState())
+        else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
         items.forEach { (label, k) ->
             // 上の帯では iPhone のキーと同じ白い角丸ボタン
             Box(
