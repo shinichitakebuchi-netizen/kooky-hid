@@ -659,6 +659,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                 Section(ui, "キーボード")
                 Group(ui) {
                     ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
+                    if (st.split) { Sep(ui); ToggleRow(ui, "分割も40%配列にする", st.split40) { update(st.copy(split40 = it)) } }
                     Sep(ui)
                     SliderRow(ui, "真ん中のすき間", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
                     Sep(ui)
@@ -666,7 +667,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。＋を押したまま少し待ってからなぞるとドラッグできます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
+                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {

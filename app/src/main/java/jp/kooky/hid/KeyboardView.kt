@@ -285,13 +285,13 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = if (wide) 2.dp else 6.dp)) {
         val W = constraints.maxWidth.toFloat()
         val H = constraints.maxHeight.toFloat()
-        val rows = KeyLayout.rows(st.jis, layer, st.split)
+        val rows = KeyLayout.rows(st.jis, layer, st.split, st.split40)
         val rowH: List<Float> = if (wide) {
             val ws = rows.indices.map { if (it == 0 && rows.size > 4) 0.85f else 1f }
             ws.map { it / ws.sum() * H }
         } else rows.indices.map { (if (it == 0) 44f else 50f) * dens }
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
-        val rects = remember(st.jis, layer, W, H, wide, st.split, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
+        val rects = remember(st.jis, layer, W, H, wide, st.split, st.split40, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
         val half = W / 2
         val rectsNow by rememberUpdatedState(rects)
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
@@ -299,8 +299,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
 
         fun press(r: KRect, code: Int, x: Float, y: Float) {
             when {
-                r.kind == KeyLayout.MOD -> Keys.tapMod(r.code)
-                r.kind == KeyLayout.FN -> Keys.tapFn()
+                r.kind == KeyLayout.MOD -> Keys.holdPress(r.code)
+                r.kind == KeyLayout.FN -> Keys.holdPress(Keys.FN_KEY)
                 r.kind == KeyLayout.CLICK -> Keys.buttonDown(1)
                 r.kind == KeyLayout.LAYER -> { val l = if (r.code == KeyLayout.L_FN) 2 else 1; if (layer != l) symLock = false; layer = l }   // 押している間は記号（離したときの動きは下で決める）
                 r.kind == KeyLayout.SHORT -> { if (!KeyCalib.running) Keys.combo(r.mod, r.code) }
@@ -319,6 +319,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         fun release(r: KRect, code: Int) {
             when {
                 r.kind == KeyLayout.CLICK -> Keys.buttonUp(1)
+                r.kind == KeyLayout.MOD -> Keys.holdRelease(r.code)
+                r.kind == KeyLayout.FN -> Keys.holdRelease(Keys.FN_KEY)
                 r.kind == KeyLayout.KEY && !KeyCalib.running -> Keys.up(code)
             }
         }
@@ -333,7 +335,8 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     var accX = 0f; var accY = 0f; var accS = 0f; var accH = 0f
                     var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
                     var lastPadTap = 0L   // 真ん中のパッドを最後にタップした時刻（すぐ触れ直すとドラッグ）
-                    var lastLayerTap = 0L // 記号キーを最後にタップした時刻（すぐもう一度で固定）
+                    var lastLayerTap = 0L
+                    var lastLayerCode = 0 // 記号キーを最後にタップした時刻（すぐもう一度で固定）
                     var layerUsed = false // 記号キーを押している間に、ほかのキーを打った
                     while (true) {
                         val deadline = (ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.map { it.t0 + HOLD_MS } +
@@ -466,13 +469,18 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     if (r.kind == KeyLayout.LAYER) {
                                         val lay = if (r.code == KeyLayout.L_FN) 2 else 1
                                         val quick = now - t.t0 < 250 && !layerUsed
-                                        if (symLock) {
+                                        // 押している間だけ。さっと2回タップで固定、固定中にさっとタップで解除
+                                        symOneShot = false
+                                        if (symLock && layer == lay) {
                                             if (quick) { symLock = false; layer = 0 }
-                                        } else if (quick) {
-                                            if (now - lastLayerTap < 350) { symLock = true; symOneShot = false; layer = lay }
-                                            else { symOneShot = true; layer = lay }
-                                            lastLayerTap = now
-                                        } else { layer = 0; symOneShot = false }
+                                            lastLayerTap = 0L
+                                        } else if (quick && now - lastLayerTap < 400 && lastLayerCode == lay) {
+                                            symLock = true; layer = lay; lastLayerTap = 0L
+                                        } else {
+                                            symLock = false; layer = 0
+                                            lastLayerTap = if (quick) now else 0L
+                                            lastLayerCode = lay
+                                        }
                                     } else if (symOneShot && !symLock && (r.kind == KeyLayout.KEY || r.kind == KeyLayout.SYM || r.kind == KeyLayout.SHORT)) {
                                         symOneShot = false; layer = 0
                                     }

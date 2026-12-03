@@ -259,8 +259,60 @@ object KeyLayout {
         )
     }
 
-    /** split=true なら左右に分けた5段、false なら一体型の4段。layer：0 ふつう・1 記号・2 fn */
-    fun rows(jisLayout: Boolean, layer: Int = 0, split: Boolean = false): List<List<Def>> {
+    // ── 分割の 40%（4段）：左右に分けた形のまま、数字の段と矢印をなくして記号・fn の面に ──
+    // 右手側の幅は 8.75、左のふちの角度（Y 2.25・H 1.75・N 1.25）は今の分割と同じ
+    private fun s40Bottom(): List<Def> {
+        val lb = (7.75f - 2f) / 4
+        return listOf(
+            fnKey.copy(w = lb), mod("ctrl", HidKeys.CTRL, lb), mod("opt", HidKeys.ALT, lb), mod("⌘", HidKeys.CMD, lb),
+            k("space", HidKeys.SPACE, w = 2f), flexOf(PADAREA),
+            gapOf(1.25f), k("space", HidKeys.SPACE, w = 2f), k("英数", HidKeys.EISU, w = 1.5f), k("かな", HidKeys.KANA, w = 1.5f),
+            Def("記号", L_SYM, 2.5f, kind = LAYER),
+        )
+    }
+
+    private fun split40Rows(jisLayout: Boolean, layer: Int): List<List<Def>> {
+        val P = flexOf(PADAREA)
+        val symL = Def("記号", L_SYM, 1.75f, kind = LAYER)
+        val sh = mod("⇧", HidKeys.SHIFT, 2.25f)
+        val enter2 = Def("⏎", HidKeys.ENTER, 2f)
+        val top: List<List<Def>> = when (layer) {
+            L_SYM -> {
+                val c = compactSym(jisLayout)   // [数字10＋⌫], [すき間, 記号10, ⏎], [⇧, 記号10]
+                val nums = c[0].take(10); val r1 = c[1].drop(1).take(10); val r2 = c[2].drop(1)
+                listOf(
+                    listOf(k("tab", HidKeys.TAB, w = 1.5f)) + nums.take(5) + P + gapOf(2.25f) + nums.drop(5) + bsQ,
+                    listOf(symL) + r1.take(5) + P + gapOf(1.75f) + r1.drop(5) + enter2,
+                    listOf(sh) + r2.take(5) + P + gapOf(1.25f) + r2.drop(5) + gapOf(2.5f),
+                )
+            }
+            L_FN -> {
+                val C = HidKeys.CMD
+                listOf(
+                    listOf(k("esc", HidKeys.ESC, w = 1.5f), kk("tab", HidKeys.TAB), sc("先頭", C, HidKeys.UP), sc("末尾", C, HidKeys.DOWN),
+                        kk("pg↑", HidKeys.PAGE_UP), kk("pg↓", HidKeys.PAGE_DOWN)) + P + gapOf(2.25f) +
+                        listOf(blank, sc("行頭", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("行末", C, HidKeys.RIGHT), kk("del", HidKeys.DELETE), bsQ),
+                    listOf(symL, sc("全選択", C, 0x04), sc("保存", C, 0x16), blank, sc("検索", C, 0x09), blank) + P + gapOf(1.75f) +
+                        listOf(sc("単語←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
+                            sc("単語→", HidKeys.ALT, HidKeys.RIGHT), enter2),
+                    listOf(sh, sc("戻す", C, 0x1D), sc("切取", C, 0x1B), sc("コピー", C, 0x06), sc("貼付", C, 0x19),
+                        sc("やり直し", C or HidKeys.SHIFT, 0x1D)) + P + gapOf(1.25f) + gapOf(7.5f),
+                )
+            }
+            else -> listOf(
+                listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + P + gapOf(2.25f) + letters("yuiop") + bsQ,
+                listOf(symL) + letters("asdfg") + P + gapOf(1.75f) + letters("hjkl") + enterA,
+                listOf(sh) + letters("zxcvb") + P + gapOf(1.25f) + letters("nm") +
+                    listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?", w = 1.75f),
+                        k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_", w = 1.75f)),
+            )
+        }
+        return top + listOf(s40Bottom())
+    }
+
+    /** split=true なら左右に分けた形（split40 なら4段）、false なら一体型の4段。layer：0 ふつう・1 記号・2 fn */
+    fun rows(jisLayout: Boolean, layer: Int = 0, split: Boolean = false, split40: Boolean = false): List<List<Def>> {
+        if (split && split40) return split40Rows(jisLayout, layer)
         if (split) return splitRows(jisLayout, layer != 0)
         val top = when (layer) {
             L_SYM -> compactSym(jisLayout)

@@ -85,6 +85,7 @@ object Keys {
     const val OFF = 0
     const val ONCE = 1
     const val LOCK = 2
+    const val HOLD = 3   // 画面のキーを押している間だけ（離すと戻る）
 
     val mods = mutableStateMapOf(
         HidKeys.CMD to OFF, HidKeys.CTRL to OFF, HidKeys.ALT to OFF, HidKeys.SHIFT to OFF,
@@ -133,6 +134,46 @@ object Keys {
 
     fun tapFn() { fn = when (fn) { OFF -> ONCE; ONCE -> LOCK; else -> OFF } }
 
+    // ── 修飾キー・fn：押している間だけ。離すと戻る。さっと2回タップで固定（固定中にさっとタップで解除） ──
+    // key：修飾キーのビット。fn は FN_KEY
+    const val FN_KEY = 0x100
+    private val downAt = HashMap<Int, Long>()
+    private val wasLock = HashMap<Int, Boolean>()
+    private val used = HashMap<Int, Boolean>()
+    private val lastTap = HashMap<Int, Long>()
+    private const val TAP_MS = 250L
+    private const val DOUBLE_MS = 400L
+
+    private fun getS(k: Int) = if (k == FN_KEY) fn else (mods[k] ?: OFF)
+    private fun setS(k: Int, v: Int) { if (k == FN_KEY) fn = v else mods[k] = v }
+
+    fun holdPress(k: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        wasLock[k] = getS(k) == LOCK
+        if (getS(k) != LOCK) setS(k, HOLD)
+        downAt[k] = now; used[k] = false
+    }
+
+    fun holdRelease(k: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        val quick = now - (downAt[k] ?: 0L) < TAP_MS && used[k] != true
+        if (wasLock[k] == true) {
+            setS(k, if (quick) OFF else LOCK)
+            lastTap[k] = 0L
+        } else if (quick && now - (lastTap[k] ?: 0L) < DOUBLE_MS) {
+            setS(k, LOCK); lastTap[k] = 0L
+        } else {
+            setS(k, OFF)
+            lastTap[k] = if (quick) now else 0L
+        }
+        if (k != FN_KEY && held.isNotEmpty()) Hid.keyboard(mask(), held.toList())
+    }
+
+    /** 修飾キーを押している間にほかのキーを使った（離しても「タップ」とみなさない） */
+    private fun markUsed() {
+        for (k in downAt.keys) if (getS(k) == HOLD) used[k] = true
+    }
+
     fun tapMod(m: Int) {
         mods[m] = when (mods[m]) { OFF -> ONCE; ONCE -> LOCK; else -> OFF }
     }
@@ -143,6 +184,7 @@ object Keys {
     }
 
     fun down(code: Int) {
+        markUsed()
         record(code)
         if (code !in held && held.size < 6) held.add(code)
         Hid.keyboard(mask(), held.toList())
@@ -158,6 +200,7 @@ object Keys {
 
     /** ショートカット（例：command＋C）。画面で選んでいる修飾キーも足す */
     fun combo(mod: Int, code: Int) {
+        markUsed()
         if (mod == HidKeys.CTRL && code == HidKeys.SPACE) kana = !kana   // 入力切替
         Hid.keyboard(mod or mask(), listOf(code))
         Hid.keyboard(0, emptyList())
@@ -186,6 +229,7 @@ object Keys {
     // 押した瞬間に「押して離す」を1回だけ送る（＝ふつうのクリック）。押したままにはしない。
     // （前は「0.5秒押したまま動かすとドラッグ」にしていたが、これが長押しの原因になりうるのでやめた）
     fun volPress(b: Int) {
+        markUsed()
         val m = mask()
         if (m != 0) Hid.keyboard(m, held.toList())   // ⇧＋クリックなど
         Hid.click(b)
@@ -207,6 +251,8 @@ object Keys {
     /** 接続が切れたときなどに全部離す */
     fun releaseAll() {
         held.clear(); buttons = 0
+        for (k in mods.keys.toList()) if (mods[k] == HOLD) mods[k] = OFF
+        if (fn == HOLD) fn = OFF
         Hid.keyboard(0, emptyList()); Hid.mouse(0, 0, 0, 0)
     }
 }

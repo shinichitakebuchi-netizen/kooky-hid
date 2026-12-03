@@ -272,14 +272,20 @@ object Hid {
     fun click(b: Int) {
         val h = hid ?: return
         val d = host ?: return
-        synchronized(mLock) { if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true) }
+        synchronized(mLock) {
+            if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true)
+            // クリックの前後しばらくはポインタの動きを送らない（押している間に動くとドラッグ・長押し扱いになりやすい）
+            quietUntil = android.os.SystemClock.uptimeMillis() + 150
+        }
         io.execute {
             val base = synchronized(mLock) { mButtons }
             sendNow(h, d, ID_MOUSE, byteArrayOf((base or b).toByte(), 0, 0, 0, 0))
             try { Thread.sleep(15) } catch (_: InterruptedException) {}
-            sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
-            try { Thread.sleep(60) } catch (_: InterruptedException) {}
-            sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+            // 「離した」は念のため何度か送る（どれか1つ届けばよい）
+            for (wait in longArrayOf(0, 40, 100, 250)) {
+                if (wait > 0) try { Thread.sleep(wait) } catch (_: InterruptedException) {}
+                sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+            }
         }
     }
 
@@ -317,9 +323,12 @@ object Hid {
         }
     }
 
+    @Volatile private var quietUntil = 0L
+
     private fun flushLocked(force: Boolean) {
         var x = pdx; var y = pdy; var w = pw; var h = ph
         pdx = 0; pdy = 0; pw = 0; ph = 0
+        if (!force && android.os.SystemClock.uptimeMillis() < quietUntil) return   // クリック直後の動きは捨てる
         if (!force && x == 0 && y == 0 && w == 0 && h == 0) return
         val b = mButtons
         do {
