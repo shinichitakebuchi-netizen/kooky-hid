@@ -12,8 +12,8 @@ android {
         applicationId = "jp.kooky.hid"
         minSdk = 34          // Android 14 以降
         targetSdk = 35
-        versionCode = 73
-        versionName = "0.51.1"
+        versionCode = 74
+        versionName = "0.52.0"
     }
 
     // ビルドごとに署名が変わると上書きインストールできないため、固定キーで署名する
@@ -56,4 +56,5 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
 }

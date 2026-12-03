@@ -21,6 +21,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.rounded.Redo
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.VerticalAlignTop
+import androidx.compose.material.icons.rounded.VerticalAlignBottom
+import androidx.compose.material.icons.rounded.FirstPage
+import androidx.compose.material.icons.rounded.LastPage
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -726,7 +738,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         .then(if (modState == Keys.LOCK) Modifier.border(2.dp, c.tint, RoundedCornerShape(7.dp)) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (r.lPart == 0) T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))   // L字の ⏎ は記号なし
+                    if (r.lPart == 0) {
+                        val icon = keyIcon(label)
+                        if (icon != null) androidx.compose.material3.Icon(icon, null, Modifier.size(21.dp), tint = fgCol)
+                        else T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
+                    }   // L字の ⏎ は記号なし
                 }
             }
             if (Keys.fullPad) {
@@ -846,5 +862,26 @@ private fun MouseGlyph(line: Color, fill: Color, right: Boolean) {
         drawPath(body, line, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
         drawLine(line, Offset(size.width / 2, sw), Offset(size.width / 2, split), sw)
         drawLine(line, Offset(sw, split), Offset(size.width - sw, split), sw)
+    }
+}
+
+/** fn の面などのアイコン（ラベルが @ で始まるキー） */
+private fun keyIcon(label: String): androidx.compose.ui.graphics.vector.ImageVector? {
+    if (!label.startsWith("@")) return null
+    val I = androidx.compose.material.icons.Icons.Rounded
+    return when (label) {
+        "@search" -> I.Search
+        "@selectall" -> I.SelectAll
+        "@save" -> I.SaveAlt
+        "@undo" -> I.Undo
+        "@redo" -> I.Redo
+        "@cut" -> I.ContentCut
+        "@copy" -> I.ContentCopy
+        "@paste" -> I.ContentPaste
+        "@top" -> I.VerticalAlignTop
+        "@bottom" -> I.VerticalAlignBottom
+        "@linestart" -> I.FirstPage
+        "@lineend" -> I.LastPage
+        else -> null
     }
 }

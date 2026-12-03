@@ -244,18 +244,18 @@ object KeyLayout {
         val C = HidKeys.CMD
         return listOf(
             listOf(
-                kk("esc", HidKeys.ESC), kk("tab", HidKeys.TAB), sc("先頭", C, HidKeys.UP), sc("末尾", C, HidKeys.DOWN),
-                kk("pg↑", HidKeys.PAGE_UP), kk("pg↓", HidKeys.PAGE_DOWN),
-                sc("行頭", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("行末", C, HidKeys.RIGHT), kk("del", HidKeys.DELETE), cBs,
+                kk("esc", HidKeys.ESC), kk("⇥", HidKeys.TAB), sc("@top", C, HidKeys.UP), sc("@bottom", C, HidKeys.DOWN),
+                kk("⇞", HidKeys.PAGE_UP), kk("⇟", HidKeys.PAGE_DOWN),
+                sc("@linestart", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("@lineend", C, HidKeys.RIGHT), kk("⌦", HidKeys.DELETE), cBs,
             ),
             listOf(
-                gapOf(0.25f), sc("全選択", C, 0x04), sc("保存", C, 0x16), blank, sc("検索", C, 0x09), blank,
-                sc("単語←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
-                sc("単語→", HidKeys.ALT, HidKeys.RIGHT), cEnter,
+                gapOf(0.25f), sc("@selectall", C, 0x04), sc("@save", C, 0x16), blank, sc("@search", C, 0x09), blank,
+                sc("⌥←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
+                sc("⌥→", HidKeys.ALT, HidKeys.RIGHT), cEnter,
             ),
             listOf(
-                cShift, sc("取り消す", C, 0x1D), sc("カット", C, 0x1B), sc("コピー", C, 0x06), sc("ペースト", C, 0x19),
-                sc("やり直す", C or HidKeys.SHIFT, 0x1D), blank, blank, blank, blank, blank,
+                cShift, sc("@undo", C, 0x1D), sc("@cut", C, 0x1B), sc("@copy", C, 0x06), sc("@paste", C, 0x19),
+                sc("@redo", C or HidKeys.SHIFT, 0x1D), blank, blank, blank, blank, blank,
             ),
         )
     }
@@ -263,10 +263,10 @@ object KeyLayout {
     // ── 分割の 40%（4段）：左右に分けた形のまま、数字の段と矢印をなくして記号・fn の面に ──
     // 右手側の幅は 8.75、左のふちの角度（Y 2.25・H 1.75・N 1.25）は今の分割と同じ
     private fun s40Bottom(): List<Def> {
-        val lb = (7.75f - 2f) / 4
+        // 右の 記号(2.5)・かな(1.5)・英数(1.5)・space(2) を鏡に映した区切り
         return listOf(
-            fnKey.copy(w = lb), mod("ctrl", HidKeys.CTRL, lb), mod("opt", HidKeys.ALT, lb), mod("⌘", HidKeys.CMD, lb),
-            k("space", HidKeys.SPACE, w = 2f), flexOf(PADAREA),
+            mod("ctrl", HidKeys.CTRL, 1.25f), fnKey.copy(w = 1.25f), mod("opt", HidKeys.ALT, 1.5f), mod("⌘", HidKeys.CMD, 1.5f),
+            k("space", HidKeys.SPACE, w = 2f), gapOf(1.25f), flexOf(PADAREA),
             gapOf(1.25f), k("space", HidKeys.SPACE, w = 2f), k("英数", HidKeys.EISU, w = 1.5f), k("かな", HidKeys.KANA, w = 1.5f),
             Def("記号", L_SYM, 2.5f, kind = LAYER),
         )
@@ -274,37 +274,38 @@ object KeyLayout {
 
     private fun split40Rows(jisLayout: Boolean, layer: Int): List<List<Def>> {
         val P = flexOf(PADAREA)
-        val symL = gapOf(1.75f)   // 左の「記号」はなくした（インカメラにかかるため。記号は右下のキーで）
-        val sh = mod("⇧", HidKeys.SHIFT, 2.25f)
+        val symL = gapOf(2f)   // 左はしは空白（インカメラにかかるため。記号は右下のキーで）。右の ⏎(2) と対
+        val sh = mod("⇧", HidKeys.SHIFT, 2.5f)   // 右の ⏎ の下の部分(2.5) と対
         val enter2 = Def("⏎", HidKeys.ENTER, 2f)
         val top: List<List<Def>> = when (layer) {
             L_SYM -> {
                 val c = compactSym(jisLayout)   // [数字10＋⌫], [すき間, 記号10, ⏎], [⇧, 記号10]
                 val nums = c[0].take(10); val r1 = c[1].drop(1).take(10); val r2 = c[2].drop(1)
                 listOf(
-                    listOf(k("tab", HidKeys.TAB, w = 1.5f)) + nums.take(5) + P + gapOf(2.25f) + nums.drop(5) + bsQ,
-                    listOf(symL) + r1.take(5) + P + gapOf(1.75f) + r1.drop(5) + enter2,
-                    listOf(sh) + r2.take(5) + P + gapOf(1.25f) + r2.drop(5) + gapOf(2.5f),
+                    listOf(k("tab", HidKeys.TAB, w = 1.5f)) + nums.take(5) + gapOf(2.25f) + P + gapOf(2.25f) + nums.drop(5) + bsQ,
+                    listOf(symL) + r1.take(5) + gapOf(1.75f) + P + gapOf(1.75f) + r1.drop(5) + enter2,
+                    listOf(sh) + r2.take(5) + gapOf(1.25f) + P + gapOf(1.25f) + r2.drop(5) + Def("", HidKeys.ENTER, 2.5f, lExt = true),
                 )
             }
             L_FN -> {
                 val C = HidKeys.CMD
                 listOf(
-                    listOf(k("esc", HidKeys.ESC, w = 1.5f), kk("tab", HidKeys.TAB), sc("先頭", C, HidKeys.UP), sc("末尾", C, HidKeys.DOWN),
-                        kk("pg↑", HidKeys.PAGE_UP), kk("pg↓", HidKeys.PAGE_DOWN)) + P + gapOf(2.25f) +
-                        listOf(blank, sc("行頭", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("行末", C, HidKeys.RIGHT), kk("del", HidKeys.DELETE), bsQ),
-                    listOf(symL, sc("全選択", C, 0x04), sc("保存", C, 0x16), blank, sc("検索", C, 0x09), blank) + P + gapOf(1.75f) +
-                        listOf(sc("単語←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
-                            sc("単語→", HidKeys.ALT, HidKeys.RIGHT), enter2),
-                    listOf(sh, sc("取り消す", C, 0x1D), sc("カット", C, 0x1B), sc("コピー", C, 0x06), sc("ペースト", C, 0x19),
-                        sc("やり直す", C or HidKeys.SHIFT, 0x1D)) + P + gapOf(1.25f) + gapOf(7.5f),
+                    listOf(k("esc", HidKeys.ESC, w = 1.5f), kk("⇥", HidKeys.TAB), sc("@top", C, HidKeys.UP), sc("@bottom", C, HidKeys.DOWN),
+                        kk("⇞", HidKeys.PAGE_UP), kk("⇟", HidKeys.PAGE_DOWN)) + gapOf(2.25f) + P + gapOf(2.25f) +
+                        listOf(blank, sc("@linestart", C, HidKeys.LEFT), kk("↑", HidKeys.UP), sc("@lineend", C, HidKeys.RIGHT), kk("⌦", HidKeys.DELETE), bsQ),
+                    listOf(symL, sc("@selectall", C, 0x04), sc("@save", C, 0x16), blank, sc("@search", C, 0x09), blank) + gapOf(1.75f) + P + gapOf(1.75f) +
+                        listOf(sc("⌥←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
+                            sc("⌥→", HidKeys.ALT, HidKeys.RIGHT), enter2),
+                    listOf(sh, sc("@undo", C, 0x1D), sc("@cut", C, 0x1B), sc("@copy", C, 0x06), sc("@paste", C, 0x19),
+                        sc("@redo", C or HidKeys.SHIFT, 0x1D)) + gapOf(1.25f) + P + gapOf(1.25f) + gapOf(5f) +
+                        Def("", HidKeys.ENTER, 2.5f, lExt = true),
                 )
             }
             else -> listOf(
-                listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + P + gapOf(2.25f) + letters("yuiop") + bsQ,
-                listOf(symL) + letters("asdfg") + P + gapOf(1.75f) + letters("hjkl") +
+                listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + gapOf(2.25f) + P + gapOf(2.25f) + letters("yuiop") + bsQ,
+                listOf(symL) + letters("asdfg") + gapOf(1.75f) + P + gapOf(1.75f) + letters("hjkl") +
                     k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_") + Def("⏎", HidKeys.ENTER, 2f),
-                listOf(sh) + letters("zxcvb") + P + gapOf(1.25f) + letters("nm") +
+                listOf(sh) + letters("zxcvb") + gapOf(1.25f) + P + gapOf(1.25f) + letters("nm") +
                     listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?"),
                         Def("", HidKeys.ENTER, 2.5f, lExt = true)),   // ー は L の隣へ。空いた右下まで ⏎ を伸ばす
             )
