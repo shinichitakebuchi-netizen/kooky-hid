@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -589,12 +591,20 @@ private fun ShortcutRow(ui: Ui, short: Boolean = false) {
         "閉じる" to (cmd to HidKeys.letter('w')),
     )
     val items = if (short) all.take(3) + ipad else all
-    Row((if (short) Modifier.widthIn(max = 300.dp).horizontalScroll(rememberScrollState())
+    // 見える幅は「ペースト」の右端まで（ホームなどは横にスライドしたときだけ出る）
+    var visW by remember { mutableIntStateOf(0) }
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    Row((if (short) (if (visW > 0) Modifier.width((visW / dens).dp) else Modifier.widthIn(max = 260.dp))
+            .clip(RoundedCornerShape(8.dp)).horizontalScroll(rememberScrollState())
         else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
-        items.forEach { (label, k) ->
+        items.forEachIndexed { idx, (label, k) ->
             // 上の帯では iPhone のキーと同じ白い角丸ボタン
             Box(
-                Modifier.padding(horizontal = 3.dp).height(34.dp).shadow(1.dp, RoundedCornerShape(8.dp))
+                Modifier
+                    .then(if (short && idx == 2 && visW == 0) Modifier.onGloballyPositioned {
+                        visW = (it.positionInParent().x + it.size.width + 3 * dens).toInt()
+                    } else Modifier)
+                    .padding(horizontal = 3.dp).height(34.dp).shadow(1.dp, RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (short) ui.c.navFill else ui.c.card)
                     .clickable { ui.buzz(); Keys.combo(k.first, k.second) }
