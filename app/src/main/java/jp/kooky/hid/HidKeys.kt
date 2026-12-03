@@ -241,6 +241,9 @@ object Keys {
 
     fun volRelease(b: Int) {}
 
+    /** 接続ボタン（または音量ボタン）を押している間：キーボード全体がトラックパッド */
+    var fullPad by mutableStateOf(false)
+
     fun move(dx: Int, dy: Int) {
         if (dx == 0 && dy == 0) return
         Hid.mouse(buttons, dx, dy, 0)

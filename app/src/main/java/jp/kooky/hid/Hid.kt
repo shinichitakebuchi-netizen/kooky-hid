@@ -335,6 +335,12 @@ object Hid {
 
     @Volatile private var quietUntil = 0L
 
+    /** 何も変わらない報告を送る（トラックパッドモードの間、Bluetooth を省電力にさせないため） */
+    fun keepAlive() {
+        if (!connected) return
+        synchronized(mLock) { if (android.os.SystemClock.uptimeMillis() >= quietUntil) flushLocked(force = true) }
+    }
+
     private fun flushLocked(force: Boolean) {
         var x = pdx; var y = pdy; var w = pw; var h = ph
         pdx = 0; pdy = 0; pw = 0; ph = 0

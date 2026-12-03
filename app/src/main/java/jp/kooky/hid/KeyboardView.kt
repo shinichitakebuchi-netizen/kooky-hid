@@ -247,6 +247,9 @@ private const val NOW = 3       // すぐ反応するキー（文字の3段以�
 private const val AP_WAIT = 4   // 矢印パッド：触れたところ（タップか、なぞるか、長押しか待つ）
 private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
 private const val BTN = 6       // ポインタ操作中に出るクリックボタン
+private const val FWAIT = 7     // トラックパッドモード：触れたところ（タップ＝クリック、長押し＝押したまま）
+private const val FHELD = 8     // トラックパッドモード：長押しでボタンを押したまま（なぞるとドラッグ）
+private const val FULL_LONG_MS = 500L
 private const val HOLD_MS = 380L
 private const val CLICK_SHOW_MS = 1500L
 private const val CLEAR_MS = 600L   // ⌫ をこれ以上押し続けると、上の帯のひらがなを全部消す
@@ -288,6 +291,10 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         else { delay(CLICK_SHOW_MS); showClick = false }
     }
     val showClickNow by rememberUpdatedState(showClick)
+    // トラックパッドモードの間は、何も変わらない報告を送り続けて Bluetooth を起こしておく（1回目のクリックが長押しにならないように）
+    LaunchedEffect(Keys.fullPad) {
+        while (Keys.fullPad) { Hid.keepAlive(); delay(100) }
+    }
     var layer by remember { mutableStateOf(0) }   // 0 ふつう・1 記号・2 fn（一体型）
     var symLock by remember { mutableStateOf(false) }   // 記号の面を固定中（ダブルタップ）
     var symOneShot by remember { mutableStateOf(false) } // 記号キーを1回タップ → 次の1文字だけ記号
@@ -307,6 +314,9 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         val half = W / 2
         // クリックボタンの場所：左右の端。上が左クリック、下が右クリック
         val btnW = 76f * dens
+        // トラックパッドモードの右クリック（右下）
+        val rcW = 120f * dens
+        val rcH = 80f * dens
         fun clickBtnAt(x: Float, y: Float): Int {
             if (x >= btnW && x <= W - btnW) return 0
             return when {
@@ -362,6 +372,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     var layerUsed = false // 記号キーを押している間に、ほかのキーを打った
                     while (true) {
                         val deadline = (ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.map { it.t0 + HOLD_MS } +
+                            ts.values.filter { it.mode == FWAIT }.map { it.t0 + FULL_LONG_MS } +
                             ts.values.filter { it.code == HidKeys.BACKSPACE && !it.cleared && (it.mode == HELD || it.mode == NOW || it.mode == PENDING) }.map { it.t0 + CLEAR_MS }).minOrNull()
                         val ev = if (deadline != null) {
                             val wait = max(1L, deadline - SystemClock.uptimeMillis())
@@ -381,6 +392,11 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                             Keys.clearTyped()
                             ui.buzz()
                         }
+                        for (t in ts.values) if (t.mode == FWAIT && now - t.t0 >= FULL_LONG_MS) {
+                            t.mode = FHELD          // トラックパッドモードで長押し → ボタンを押したまま
+                            Keys.buttonDown(1)
+                            ui.buzz()
+                        }
                         for (t in ts.values) if (t.mode == AP_WAIT && now - t.t0 >= HOLD_MS) {
                             t.mode = HELD          // 矢印パッドの長押し：押しっぱなし（iPadが連続で動かす）
                             Keys.down(t.code)
@@ -391,7 +407,19 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         for (c in ev.changes) {
                             if (c.pressed && !c.previousPressed) {
                                 val p: Offset = c.position
-                                if (showClickNow && !KeyCalib.running) {
+                                // トラックパッドモード（接続ボタンを押している間）：キーは打たない
+                                if (Keys.fullPad && !KeyCalib.running) {
+                                    if (p.x >= W - rcW && p.y >= H - rcH) {
+                                        ui.buzz()
+                                        Keys.volPress(2)   // 右クリック
+                                        ts[c.id] = Touch(-1, p.x, p.y, now, BTN, 0)
+                                    } else {
+                                        ts[c.id] = Touch(-1, p.x, p.y, now, FWAIT, 0)
+                                    }
+                                    c.consume()
+                                    continue
+                                }
+                                if (showClickNow && !Keys.fullPad && !KeyCalib.running) {
                                     val b = clickBtnAt(p.x, p.y)
                                     if (b != 0) {
                                         ui.buzz()
@@ -459,6 +487,20 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                     c.consume()
                                     continue
                                 }
+                                if (t.mode == FWAIT && hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
+                                    t.mode = PAD
+                                    padActive = true
+                                }
+                                if (t.mode == FHELD) {
+                                    // 押したままなぞる → ドラッグ
+                                    accX += (c.position.x - c.previousPosition.x) / dens * stNow.pointerSpeed
+                                    accY += (c.position.y - c.previousPosition.y) / dens * stNow.pointerSpeed
+                                    val ix = accX.toInt(); val iy = accY.toInt()
+                                    accX -= ix; accY -= iy
+                                    Keys.move(ix, iy)
+                                    c.consume()
+                                    continue
+                                }
                                 if (t.mode == PENDING && !t.noPad &&
                                     hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
                                     t.mode = PAD
@@ -495,9 +537,21 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 c.consume()
                             } else if (c.previousPressed) {
                                 val t = ts.remove(c.id)
+                                if (t != null && (t.mode == FWAIT || t.mode == FHELD)) {
+                                    if (t.mode == FWAIT) { ui.buzz(); Keys.volPress(1) }   // タップ → クリック
+                                    else Keys.buttonUp(1)
+                                    if (ts.values.none { it.mode == PAD }) padActive = false
+                                    c.consume()
+                                    continue
+                                }
+                                if (t != null && t.mode == PAD && t.r == null) {
+                                    if (ts.values.none { it.mode == PAD }) padActive = false
+                                    c.consume()
+                                    continue
+                                }
                                 if (t != null && t.mode == BTN) {
-                                    Keys.buttonUp(t.code)
-                                    btnHeld = max(0, btnHeld - 1)
+                                    if (t.code != 0) Keys.buttonUp(t.code)
+                                    if (t.code != 0) btnHeld = max(0, btnHeld - 1)
                                     c.consume()
                                     continue
                                 }
@@ -647,7 +701,21 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
                 }
             }
-            if (showClick) {
+            if (Keys.fullPad) {
+                val c = ui.c
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(c.kb)
+                    .border(2.dp, c.tint, RoundedCornerShape(12.dp))) {
+                    T("トラックパッド", ui.style(17, c.ink3, true), Modifier.align(Alignment.Center))
+                    T("なぞる：ポインタ　タップ：クリック　長押し：押したまま　2本指：スクロール",
+                        ui.style(13, c.ink3), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size((rcW / dens).dp, (rcH / dens).dp).padding(6.dp)
+                            .shadow(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(c.keyL),
+                        contentAlignment = Alignment.Center,
+                    ) { T("右クリック", ui.style(15, c.keyText, true)) }
+                }
+            }
+            if (showClick && !Keys.fullPad) {
                 val c = ui.c
                 for (side in 0..1) {
                     val x = if (side == 0) 0f else W - btnW

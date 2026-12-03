@@ -130,18 +130,21 @@ class MainActivity : ComponentActivity() {
         val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
         val dn = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
         if (!up && !dn) return false
-        when (Settings.load(Settings.prefs(this)).volMode) {
-            0 -> {
-                val b = if (up) 1 else 2
-                if (down) { if (repeat == 0) Keys.volPress(b) } else Keys.volRelease(b)
-                return true
-            }
-            1 -> if (up) {
-                if (down) { if (repeat == 0) Keys.down(HidKeys.ENTER) } else Keys.up(HidKeys.ENTER)
-                return true
+        val st = Settings.load(Settings.prefs(this))
+        val a = if (up) st.volUp else st.volDn
+        val first = down && repeat == 0
+        when (a) {
+            VolAct.NONE -> return false
+            VolAct.CLICK -> if (first) Keys.volPress(1)
+            VolAct.RCLICK -> if (first) Keys.volPress(2)
+            VolAct.PAD -> if (down) { if (first) Keys.fullPad = true } else Keys.fullPad = false
+            else -> {
+                val k = VolAct.key(a)
+                if (k != 0) { if (first) Keys.down(k) else if (!down) Keys.up(k) }
+                else if (first) { val sc = VolAct.shortcut(a); if (sc != null) Keys.combo(sc.first, sc.second) }
             }
         }
-        return false
+        return true
     }
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
@@ -251,10 +254,29 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
         val connected = Hid.status == Hid.Status.CONNECTED
         if (connected) {
             // 接続中：緑の点（タップで接続先）
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { onStatus() },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(9.dp).clip(CircleShape).background(ui.c.green)) }
+            // 接続ボタン：押している間はトラックパッドモード、さっとタップで接続先
+            val padOn = Keys.fullPad
+            val onStatusNow by rememberUpdatedState(onStatus)
+            Row(
+                Modifier.height(38.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (padOn) ui.c.tint else ui.c.navFill)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onPress = {
+                            val t0 = android.os.SystemClock.uptimeMillis()
+                            Keys.fullPad = true
+                            ui.buzz()
+                            tryAwaitRelease()
+                            Keys.fullPad = false
+                            if (android.os.SystemClock.uptimeMillis() - t0 < 250) onStatusNow()
+                        })
+                    }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (padOn) Color.White else ui.c.green))
+                Spacer(Modifier.width(6.dp))
+                T("パッド", ui.style(14, if (padOn) Color.White else ui.c.onNav))
+            }
             Spacer(Modifier.width(8.dp))
             if (tab == 1) {
                 ShortcutRow(ui, short = true)
@@ -637,9 +659,35 @@ private fun DevicesSheet(ui: Ui, askDiscoverable: () -> Unit, close: () -> Unit)
     }
 }
 
+/** 音量ボタンに割り当てられる動き */
+internal object VolAct {
+    const val NONE = 0; const val CLICK = 1; const val RCLICK = 2; const val PAD = 15
+    val names = listOf(
+        "使わない（ふつうの音量）", "クリック", "右クリック", "⏎ エンター", "⌫ 削除", "スペース", "tab", "esc",
+        "かな／英数の切り替え", "コピー（⌘C）", "貼り付け（⌘V）", "元に戻す（⌘Z）", "↑", "↓", "ホーム画面（⌘H）",
+        "トラックパッド（押している間）",
+    )
+    fun key(a: Int): Int = when (a) {
+        3 -> HidKeys.ENTER; 4 -> HidKeys.BACKSPACE; 5 -> HidKeys.SPACE; 6 -> HidKeys.TAB; 7 -> HidKeys.ESC
+        12 -> HidKeys.UP; 13 -> HidKeys.DOWN; else -> 0
+    }
+    fun shortcut(a: Int): Pair<Int, Int>? = when (a) {
+        8 -> HidKeys.CTRL to HidKeys.SPACE
+        9 -> HidKeys.CMD to HidKeys.letter('c')
+        10 -> HidKeys.CMD to HidKeys.letter('v')
+        11 -> HidKeys.CMD to HidKeys.letter('z')
+        14 -> HidKeys.CMD to HidKeys.letter('h')
+        else -> null
+    }
+    fun name(a: Int) = names.getOrElse(a) { names[0] }
+}
+
 // ── 設定（iOS の設定アプリと同じ、グループ分けしたカードの形。横向きなので左右2列） ──
 @Composable
 private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, openReleases: () -> Unit, startTest: () -> Unit, close: () -> Unit) {
+  // スライダーや選択肢は、触って変わってしまわないよう、行をタップして開く別のページで変える
+  var page by remember { mutableStateOf("") }
+  if (page.isNotEmpty()) { SettingsPage(ui, st, update, page) { page = "" }; return }
   // 下の画面のキーに触れないよう、タップをここで受け止める
   Box(Modifier.fillMaxSize().background(ui.c.grouped).pointerInput(Unit) { detectTapGestures { } }) {
     Column(Modifier.fillMaxSize()) {
@@ -661,23 +709,23 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     ToggleRow(ui, "左右に分ける（親指打ち）", st.split) { update(st.copy(split = it)) }
                     if (st.split) { Sep(ui); ToggleRow(ui, "分割も40%配列にする", st.split40) { update(st.copy(split40 = it)) } }
                     Sep(ui)
-                    SliderRow(ui, "真ん中のすき間", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) }
+                    NavRow(ui, "真ん中のすき間", String.format("%.1f", st.splitGap)) { page = "gap" }
                     Sep(ui)
-                    SegRow(ui, "音量ボタン", listOf("クリック", "＋を⏎", "使わない"), st.volMode.coerceIn(0, 2)) { update(st.copy(volMode = it)) }
+                    NavRow(ui, "音量＋ボタン", VolAct.name(st.volUp)) { page = "volUp" }
+                    Sep(ui)
+                    NavRow(ui, "音量−ボタン", VolAct.name(st.volDn)) { page = "volDn" }
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンの「クリック」は、＋が左クリック、−が右クリック。押すと1回クリックします。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
+                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {
                     ToggleRow(ui, "文字の段と真ん中をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
                     Sep(ui)
-                    SliderRow(ui, "なぞったと判定する距離", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
-                    Sep(ui)
-                    SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
+                    NavRow(ui, "なぞる判定", "距離 ${String.format("%.0f", st.padSlop)}・${String.format("%.1f", st.padGuard)}秒") { page = "slop" }
                 }
-                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。クリックは音量ボタンだけです。距離を大きくするほど、速く打ったときにポインタが出にくくなります。")
+                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。左上の「パッド」を押している間は、キーボード全体がトラックパッドになり、タップでクリックできます。")
 
                 Section(ui, "押す位置の調整")
                 Group(ui) {
@@ -696,9 +744,9 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp)) {
                 Section(ui, "ポインタ・スクロール")
                 Group(ui) {
-                    SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
+                    NavRow(ui, "ポインタの速さ", String.format("%.1f", st.pointerSpeed)) { page = "pointer" }
                     Sep(ui)
-                    SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
+                    NavRow(ui, "スクロールの速さ", String.format("%.1f", st.scrollSpeed)) { page = "pointer" }
                     Sep(ui)
                     ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
                 }
@@ -727,6 +775,83 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
         }
     }
   }
+}
+
+/** 設定の中の別のページ（スライダー・選択肢） */
+@Composable
+private fun SettingsPage(ui: Ui, st: Settings, update: (Settings) -> Unit, page: String, back: () -> Unit) {
+    val title = when (page) {
+        "gap" -> "真ん中のすき間"; "volUp" -> "音量＋ボタン"; "volDn" -> "音量−ボタン"
+        "slop" -> "なぞる判定"; else -> "ポインタ・スクロールの速さ"
+    }
+    Box(Modifier.fillMaxSize().background(ui.c.grouped).pointerInput(Unit) { detectTapGestures { } }) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("‹ 設定", ui.style(17, ui.c.tint),
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable { back() }.padding(horizontal = 8.dp, vertical = 6.dp))
+                T(title, ui.style(17, ui.c.ink, true), Modifier.padding(start = 16.dp))
+            }
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(ui.c.sep))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 80.dp)) {
+                when (page) {
+                    "gap" -> {
+                        Section(ui, "分割のとき")
+                        Group(ui) { SliderRow(ui, "真ん中のすき間（キー何個分か）", st.splitGap, 0.5f..8f) { update(st.copy(splitGap = it)) } }
+                    }
+                    "volUp", "volDn" -> {
+                        Section(ui, "押したときの動き")
+                        Group(ui) {
+                            val cur = if (page == "volUp") st.volUp else st.volDn
+                            VolAct.names.forEachIndexed { i, n ->
+                                if (i > 0) Sep(ui)
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                                        .clickable { update(if (page == "volUp") st.copy(volUp = i) else st.copy(volDn = i)) }
+                                        .padding(end = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    T(n, ui.style(16), Modifier.weight(1f))
+                                    if (i == cur) T("✓", ui.style(17, ui.c.tint, true))
+                                }
+                            }
+                        }
+                        Foot(ui, "⏎・⌫・スペース・矢印は、押している間 iPad 側で連続入力になります。")
+                    }
+                    "slop" -> {
+                        Section(ui, "なぞってポインタ")
+                        Group(ui) {
+                            SliderRow(ui, "なぞったと判定する距離", st.padSlop, 6f..40f) { update(st.copy(padSlop = it)) }
+                            Sep(ui)
+                            SliderRow(ui, "打ったあとポインタにしない時間（秒）", st.padGuard, 0f..1.5f) { update(st.copy(padGuard = it)) }
+                        }
+                        Foot(ui, "距離を大きくするほど、速く打ったときにポインタが出にくくなります。")
+                    }
+                    else -> {
+                        Section(ui, "ポインタ・スクロール")
+                        Group(ui) {
+                            SliderRow(ui, "ポインタの速さ", st.pointerSpeed, 0.5f..4f) { update(st.copy(pointerSpeed = it)) }
+                            Sep(ui)
+                            SliderRow(ui, "スクロールの速さ", st.scrollSpeed, 0.3f..3f) { update(st.copy(scrollSpeed = it)) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(30.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavRow(ui: Ui, label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable { onClick() }.padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(label, ui.style(16), Modifier.weight(1f))
+        T(value, ui.style(16, ui.c.ink4))
+        Spacer(Modifier.width(8.dp))
+        T("›", ui.style(20, ui.c.ink4))
+    }
 }
 
 /** バージョン名（BuildConfig を使わずに取る） */

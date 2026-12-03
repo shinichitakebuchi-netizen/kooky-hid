@@ -22,6 +22,8 @@ data class Settings(
     val split: Boolean = true,
     val split40: Boolean = false,           // 分割のときも 40%（4段・記号/fn の面）にする
     val volEnter: Boolean = true,           // （旧）音量＋ボタンを ⏎ にする
+    val volUp: Int = 1,                     // 音量＋ボタンの動き（VolAct）
+    val volDn: Int = 2,                     // 音量−ボタンの動き
     val volMode: Int = 0,                   // 音量ボタン：0＝クリック（＋左・−右）／1＝＋を⏎／2＝使わない              // キーボードを左右に分ける（親指打ち）
     val splitGap: Float = 3f,               // （初めての人は load で +1 されて 4 になる）               // 分割のときの真ん中のすき間（キー何個分か）         // このアプリだけ横向きにする（端末の自動回転とは別）             // 文字の3段をなぞるとトラックパッド                 // 真ん中のすき間（キー何個分か）
     val lDx: Int = 0, val lDy: Int = 0,     // 左手側
@@ -34,7 +36,7 @@ data class Settings(
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
             .putBoolean("gapV2", true).putBoolean("iosV1", true)
-            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("split40", split40).putBoolean("volEnter", volEnter).putInt("volMode", volMode).putFloat("splitGap", splitGap)
+            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("split40", split40).putBoolean("volEnter", volEnter).putInt("volMode", volMode).putInt("volUp", volUp).putInt("volDn", volDn).putFloat("splitGap", splitGap)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
@@ -63,6 +65,9 @@ data class Settings(
                 split40 = p.getBoolean("split40", d.split40),
                 volEnter = p.getBoolean("volEnter", d.volEnter),
                 volMode = p.getInt("volMode", d.volMode),
+                // 前の「音量ボタン」の設定（0 クリック／1 ＋を⏎／2 使わない）から引き継ぐ
+                volUp = p.getInt("volUp", when (p.getInt("volMode", 0)) { 1 -> 3; 2 -> 0; else -> 1 }),
+                volDn = p.getInt("volDn", when (p.getInt("volMode", 0)) { 1, 2 -> 0; else -> 2 }),
                 // v0.28：右手側をキー1個分右へ（真ん中のすき間を1広げる）。前の版で保存した値にも1足す
                 splitGap = p.getFloat("splitGap", d.splitGap) + (if (p.getBoolean("gapV2", false)) 0f else 1f),
                 lDx = p.getInt("lDx", 0), lDy = p.getInt("lDy", 0),
