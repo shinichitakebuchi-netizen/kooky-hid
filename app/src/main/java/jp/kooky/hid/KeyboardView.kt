@@ -696,7 +696,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         .then(if (modState == Keys.LOCK) Modifier.border(2.dp, c.tint, RoundedCornerShape(7.dp)) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
+                    if (r.lPart == 0) T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))   // L字の ⏎ は記号なし
                 }
             }
             if (Keys.fullPad) {
