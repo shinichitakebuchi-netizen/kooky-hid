@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -287,7 +288,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     var showClick by remember { mutableStateOf(false) }
     var btnHeld by remember { mutableIntStateOf(0) }
     LaunchedEffect(padActive, btnHeld) {
-        if (padActive || btnHeld > 0) showClick = true
+        if (btnHeld > 0) showClick = true
         else { delay(CLICK_SHOW_MS); showClick = false }
     }
     val showClickNow by rememberUpdatedState(showClick)
@@ -360,7 +361,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         Box(
             // rects が変わっても（記号の面への切り替えなど）、押している指の追跡は続ける
             Modifier.fillMaxSize().pointerInput(st.fusion, W) {
-                val fusion = st.fusion
+                val fusion = false   // キーボードをなぞってポインタにする機能はなくした（ポインタは左上のボタンを押している間だけ）
                 // 画面の作り直しなどで途中で止まっても、押しっぱなしが iPad に残らないように必ず全部離す
                 try { awaitPointerEventScope {
                     val ts = HashMap<PointerId, Touch>()
@@ -628,7 +629,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 }
             }
             // フュージョンの範囲（なぞっている間だけ、枠を出す）
-            if (st.fusion && padActive && zoneBottom > zoneTop) {
+            if (false && padActive && zoneBottom > zoneTop) {
                 Box(
                     Modifier.offset { IntOffset(0, zoneTop.roundToInt()) }
                         .size((W / dens).dp, ((zoneBottom - zoneTop) / dens).dp)
@@ -809,7 +810,7 @@ private fun MouseGlyph(line: Color, fill: Color, right: Boolean) {
                 androidx.compose.ui.geometry.CornerRadius(r, r)))
         }
         val split = size.height * 0.42f
-        androidx.compose.ui.graphics.drawscope.clipPath(body) {
+        clipPath(body) {
             drawRect(fill, topLeft = Offset(if (right) size.width / 2 else 0f, 0f),
                 size = androidx.compose.ui.geometry.Size(size.width / 2, split))
         }

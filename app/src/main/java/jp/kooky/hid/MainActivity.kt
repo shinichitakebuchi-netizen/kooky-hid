@@ -715,15 +715,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。")
-
-                Section(ui, "なぞってポインタ")
-                Group(ui) {
-                    ToggleRow(ui, "文字の段と真ん中をなぞるとポインタ", st.fusion) { update(st.copy(fusion = it)) }
-                    Sep(ui)
-                    NavRow(ui, "なぞる判定", "距離 ${String.format("%.0f", st.padSlop)}・${String.format("%.1f", st.padGuard)}秒") { page = "slop" }
-                }
-                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。左上の緑の点のボタンを押している間は、キーボード全体がトラックパッドになり、タップでクリックできます。")
+                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。左上の緑の点のボタンを押している間は、キーボード全体でポインタを動かせます（タップでクリック）。")
 
                 Section(ui, "押す位置の調整")
                 Group(ui) {
