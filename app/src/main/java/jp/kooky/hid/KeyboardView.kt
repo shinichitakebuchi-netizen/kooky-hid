@@ -705,14 +705,12 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                 val c = ui.c
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(c.kb)
                     .border(2.dp, c.tint, RoundedCornerShape(12.dp))) {
-                    T("トラックパッド", ui.style(17, c.ink3, true), Modifier.align(Alignment.Center))
-                    T("なぞる：ポインタ　タップ：クリック　長押し：押したまま　2本指：スクロール",
-                        ui.style(13, c.ink3), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+                    // 右下：副ボタン（右クリック）。文字ではなくマウスの形で、右側だけ色をつける
                     Box(
-                        Modifier.align(Alignment.BottomEnd).size((rcW / dens).dp, (rcH / dens).dp).padding(6.dp)
-                            .shadow(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(c.keyL),
+                        Modifier.align(Alignment.BottomEnd).size((rcW / dens).dp, (rcH / dens).dp).padding(8.dp)
+                            .shadow(1.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(c.keyL),
                         contentAlignment = Alignment.Center,
-                    ) { T("右クリック", ui.style(15, c.keyText, true)) }
+                    ) { MouseGlyph(c.keyText, c.tint, right = true) }
                 }
             }
             if (showClick && !Keys.fullPad) {
@@ -731,7 +729,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 .background(if (b == 1) c.tint else c.keyF),
                             contentAlignment = Alignment.Center,
                         ) {
-                            T(if (b == 1) "クリック" else "右\nクリック", ui.style(13, if (b == 1) Color.White else c.keyText, true))
+                            MouseGlyph(if (b == 1) Color.White else c.keyText, if (b == 1) Color.White else c.tint, right = b == 2)
                         }
                     }
                 }
@@ -797,4 +795,26 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
         y += h
     }
     return out
+}
+
+/** マウスの形のアイコン（押す側のボタンだけ塗る）。クリック・副ボタン（右クリック）の表示に使う */
+@Composable
+private fun MouseGlyph(line: Color, fill: Color, right: Boolean) {
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp, 26.dp)) {
+        val sw = 1.6.dp.toPx()
+        val r = size.width / 2
+        val body = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                sw / 2, sw / 2, size.width - sw / 2, size.height - sw / 2,
+                androidx.compose.ui.geometry.CornerRadius(r, r)))
+        }
+        val split = size.height * 0.42f
+        androidx.compose.ui.graphics.drawscope.clipPath(body) {
+            drawRect(fill, topLeft = Offset(if (right) size.width / 2 else 0f, 0f),
+                size = androidx.compose.ui.geometry.Size(size.width / 2, split))
+        }
+        drawPath(body, line, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawLine(line, Offset(size.width / 2, sw), Offset(size.width / 2, split), sw)
+        drawLine(line, Offset(sw, split), Offset(size.width - sw, split), sw)
+    }
 }

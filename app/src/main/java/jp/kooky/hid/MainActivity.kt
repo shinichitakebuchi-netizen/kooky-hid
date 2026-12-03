@@ -270,12 +270,10 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
                             if (android.os.SystemClock.uptimeMillis() - t0 < 250) onStatusNow()
                         })
                     }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(if (padOn) Color.White else ui.c.green))
-                Spacer(Modifier.width(6.dp))
-                T("パッド", ui.style(14, if (padOn) Color.White else ui.c.onNav))
             }
             Spacer(Modifier.width(8.dp))
             if (tab == 1) {
@@ -532,16 +530,16 @@ private fun ShortcutRow(ui: Ui, short: Boolean = false) {
     val all = listOf(
         "すべて選択" to (HidKeys.CMD to HidKeys.letter('a')),
         "コピー" to (HidKeys.CMD to HidKeys.letter('c')),
-        "貼り付け" to (HidKeys.CMD to HidKeys.letter('v')),
-        "切り取り" to (HidKeys.CMD to HidKeys.letter('x')),
-        "取り消し" to (HidKeys.CMD to HidKeys.letter('z')),
-        "やり直し" to ((HidKeys.CMD or HidKeys.SHIFT) to HidKeys.letter('z')),
+        "ペースト" to (HidKeys.CMD to HidKeys.letter('v')),
+        "カット" to (HidKeys.CMD to HidKeys.letter('x')),
+        "取り消す" to (HidKeys.CMD to HidKeys.letter('z')),
+        "やり直す" to ((HidKeys.CMD or HidKeys.SHIFT) to HidKeys.letter('z')),
         "検索" to (HidKeys.CMD to HidKeys.letter('f')),
         "太字" to (HidKeys.CMD to HidKeys.letter('b')),
         "入力切替" to (HidKeys.CTRL to HidKeys.SPACE),
         "アプリ切替" to (HidKeys.CMD to HidKeys.TAB),
     )
-    // 上の帯では「すべて選択・コピー・貼り付け」の3つだけ
+    // 上の帯では「すべて選択・コピー・ペースト」の3つだけ
     val items = if (short) all.take(3) else all
     Row((if (short) Modifier else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())).padding(vertical = 2.dp)) {
         items.forEach { (label, k) ->
@@ -664,7 +662,7 @@ internal object VolAct {
     const val NONE = 0; const val CLICK = 1; const val RCLICK = 2; const val PAD = 15
     val names = listOf(
         "使わない（ふつうの音量）", "クリック", "右クリック", "⏎ エンター", "⌫ 削除", "スペース", "tab", "esc",
-        "かな／英数の切り替え", "コピー（⌘C）", "貼り付け（⌘V）", "元に戻す（⌘Z）", "↑", "↓", "ホーム画面（⌘H）",
+        "かな／英数の切り替え", "コピー（⌘C）", "ペースト（⌘V）", "取り消す（⌘Z）", "↑", "↓", "ホーム画面（⌘H）",
         "トラックパッド（押している間）",
     )
     fun key(a: Int): Int = when (a) {
@@ -725,7 +723,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     NavRow(ui, "なぞる判定", "距離 ${String.format("%.0f", st.padSlop)}・${String.format("%.1f", st.padGuard)}秒") { page = "slop" }
                 }
-                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。左上の「パッド」を押している間は、キーボード全体がトラックパッドになり、タップでクリックできます。")
+                Foot(ui, "真ん中の空白や文字の段をなぞるとポインタ。左上の緑の点のボタンを押している間は、キーボード全体がトラックパッドになり、タップでクリックできます。")
 
                 Section(ui, "押す位置の調整")
                 Group(ui) {

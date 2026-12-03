@@ -253,8 +253,8 @@ object KeyLayout {
                 sc("単語→", HidKeys.ALT, HidKeys.RIGHT), cEnter,
             ),
             listOf(
-                cShift, sc("戻す", C, 0x1D), sc("切取", C, 0x1B), sc("コピー", C, 0x06), sc("貼付", C, 0x19),
-                sc("やり直し", C or HidKeys.SHIFT, 0x1D), blank, blank, blank, blank, blank,
+                cShift, sc("取り消す", C, 0x1D), sc("カット", C, 0x1B), sc("コピー", C, 0x06), sc("ペースト", C, 0x19),
+                sc("やり直す", C or HidKeys.SHIFT, 0x1D), blank, blank, blank, blank, blank,
             ),
         )
     }
@@ -295,8 +295,8 @@ object KeyLayout {
                     listOf(symL, sc("全選択", C, 0x04), sc("保存", C, 0x16), blank, sc("検索", C, 0x09), blank) + P + gapOf(1.75f) +
                         listOf(sc("単語←", HidKeys.ALT, HidKeys.LEFT), kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT),
                             sc("単語→", HidKeys.ALT, HidKeys.RIGHT), enter2),
-                    listOf(sh, sc("戻す", C, 0x1D), sc("切取", C, 0x1B), sc("コピー", C, 0x06), sc("貼付", C, 0x19),
-                        sc("やり直し", C or HidKeys.SHIFT, 0x1D)) + P + gapOf(1.25f) + gapOf(7.5f),
+                    listOf(sh, sc("取り消す", C, 0x1D), sc("カット", C, 0x1B), sc("コピー", C, 0x06), sc("ペースト", C, 0x19),
+                        sc("やり直す", C or HidKeys.SHIFT, 0x1D)) + P + gapOf(1.25f) + gapOf(7.5f),
                 )
             }
             else -> listOf(
