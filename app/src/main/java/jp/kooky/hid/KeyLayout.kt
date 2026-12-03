@@ -302,11 +302,11 @@ object KeyLayout {
             }
             else -> listOf(
                 listOf(k("tab", HidKeys.TAB, w = 1.5f)) + letters("qwert") + P + gapOf(2.25f) + letters("yuiop") + bsQ,
-                listOf(symL) + letters("asdfg") + P + gapOf(1.75f) + letters("hjkl") + enterA,
+                listOf(symL) + letters("asdfg") + P + gapOf(1.75f) + letters("hjkl") +
+                    k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_") + Def("⏎", HidKeys.ENTER, 2f),
                 listOf(sh) + letters("zxcvb") + P + gapOf(1.25f) + letters("nm") +
                     listOf(k("、", HidKeys.COMMA), k("。", HidKeys.PERIOD), k("/", 0x38, "?"),
-                        k("ー", HidKeys.MINUS, if (jisLayout) "=" else "_"),
-                        Def("", HidKeys.ENTER, 1.5f, lExt = true)),   // 空いた右下まで ⏎ を伸ばす
+                        Def("", HidKeys.ENTER, 2.5f, lExt = true)),   // ー は L の隣へ。空いた右下まで ⏎ を伸ばす
             )
         }
         return top + listOf(s40Bottom())

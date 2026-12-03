@@ -12,8 +12,8 @@ android {
         applicationId = "jp.kooky.hid"
         minSdk = 34          // Android 14 以降
         targetSdk = 35
-        versionCode = 70
-        versionName = "0.50.2"
+        versionCode = 71
+        versionName = "0.50.3"
     }
 
     // ビルドごとに署名が変わると上書きインストールできないため、固定キーで署名する

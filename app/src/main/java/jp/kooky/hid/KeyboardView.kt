@@ -809,13 +809,12 @@ private fun buildRects(rows: List<List<KeyLayout.Def>>, rowH: List<Float>, top0:
                     zone = zoneOf(ri, d),
                     fnCode = d.fnCode, fnLabel = d.fnLabel))
                 // L字の ⏎：下に伸ばした部分は、上の段の上から始めて上の ⏎ と重ねる（つなぎ目が見えないように）
+                // 上の段の ⏎ を下の段まで縦にのばし、この段の部分（幅が違ってもよい）と重ねる
                 d.lExt && ri > 0 -> {
-                    val above = rowH[ri - 1]
                     val top = out.indexOfLast { it.code == HidKeys.ENTER && it.y < y && it.x < x + w && it.x + it.w > x }
-                    if (top >= 0) { val t = out[top]; out[top] = KRect(t.code, t.label, t.shifted, t.kind, t.sh, t.x, t.y, t.w, t.h,
+                    if (top >= 0) { val t = out[top]; out[top] = KRect(t.code, t.label, t.shifted, t.kind, t.sh, t.x, t.y, t.w, t.h + h,
                         zone = t.zone, fnCode = t.fnCode, fnLabel = t.fnLabel, mod = t.mod, lPart = 1) }
-                    out.add(KRect(d.code, "", "", d.kind, false, x, y - above, w, h + above,
-                        zone = zoneOf(ri, d), lPart = 2))
+                    out.add(KRect(d.code, "", "", d.kind, false, x, y, w, h, zone = zoneOf(ri, d), lPart = 2))
                 }
                 else -> out.add(KRect(d.code, d.label, d.shifted, d.kind, d.sh, x, y, w, h,
                     zone = zoneOf(ri, d),
