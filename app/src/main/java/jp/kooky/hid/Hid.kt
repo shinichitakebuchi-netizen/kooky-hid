@@ -257,10 +257,13 @@ object Hid {
     }
 
     /** 送れなかったとき（Bluetooth が混んでいるとき）は少し待って送り直す。離す報告が抜けると長押しになるため */
+    @Volatile private var lastSent = 0L
+    private const val WAKE_MS = 150L
+
     private fun sendNow(h: BluetoothHidDevice, d: BluetoothDevice, id: Int, data: ByteArray) {
         for (i in 0 until 6) {
             val ok = try { h.sendReport(d, id, data) } catch (_: Exception) { false }
-            if (ok) return
+            if (ok) { lastSent = android.os.SystemClock.uptimeMillis(); return }
             try { Thread.sleep(4) } catch (_: InterruptedException) { return }
         }
     }
@@ -275,12 +278,19 @@ object Hid {
         synchronized(mLock) {
             if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true)
             // クリックの前後しばらくはポインタの動きを送らない（押している間に動くとドラッグ・長押し扱いになりやすい）
-            quietUntil = android.os.SystemClock.uptimeMillis() + 150
+            quietUntil = android.os.SystemClock.uptimeMillis() + 300
         }
         io.execute {
+            // しばらく何も送っていないと、Bluetooth が省電力（スニフ）になっていて、
+            // 「押した」と「離した」の間が大きく空いて届くことがある（＝iPad では長押し）。
+            // そこで先に何も変わらない報告を送って起こし、少し待ってからクリックする
+            if (android.os.SystemClock.uptimeMillis() - lastSent > 250) {
+                sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+                try { Thread.sleep(WAKE_MS) } catch (_: InterruptedException) {}
+            }
             val base = synchronized(mLock) { mButtons }
             sendNow(h, d, ID_MOUSE, byteArrayOf((base or b).toByte(), 0, 0, 0, 0))
-            try { Thread.sleep(15) } catch (_: InterruptedException) {}
+            try { Thread.sleep(8) } catch (_: InterruptedException) {}
             // 「離した」は念のため何度か送る（どれか1つ届けばよい）
             for (wait in longArrayOf(0, 40, 100, 250)) {
                 if (wait > 0) try { Thread.sleep(wait) } catch (_: InterruptedException) {}
