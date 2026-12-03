@@ -20,7 +20,8 @@ data class Settings(
     val padGuard: Float = 0.5f,             // キーを打ってからこの秒数はトラックパッドにしない
     val landscape: Boolean = false,
     val split: Boolean = true,
-    val split40: Boolean = false,           // 分割のときも 40%（4段・記号/fn の面）にする
+    val split40: Boolean = false,
+    val trackpadHid: Boolean = false,       // トラックパッドとしてつなぐ（試験中）           // 分割のときも 40%（4段・記号/fn の面）にする
     val volEnter: Boolean = true,           // （旧）音量＋ボタンを ⏎ にする
     val volUp: Int = 1,                     // 音量＋ボタンの動き（VolAct）
     val volDn: Int = 2,                     // 音量−ボタンの動き
@@ -38,7 +39,7 @@ data class Settings(
             .putBoolean("scrollInvert", scrollInvert).putBoolean("jis", jis)
             .putBoolean("vibrate", vibrate)
             .putBoolean("gapV2", true).putBoolean("iosV1", true)
-            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("split40", split40).putBoolean("volEnter", volEnter).putInt("volMode", volMode).putInt("volUp", volUp).putInt("volDn", volDn).putInt("volUpLong", volUpLong).putInt("volDnLong", volDnLong).putFloat("splitGap", splitGap)
+            .putFloat("gapW", gapW).putBoolean("fusion", fusion).putFloat("padSlop", padSlop).putFloat("padGuard", padGuard).putBoolean("landscape", landscape).putBoolean("split", split).putBoolean("split40", split40).putBoolean("trackpadHid", trackpadHid).putBoolean("volEnter", volEnter).putInt("volMode", volMode).putInt("volUp", volUp).putInt("volDn", volDn).putInt("volUpLong", volUpLong).putInt("volDnLong", volDnLong).putFloat("splitGap", splitGap)
             .putInt("lDx", lDx).putInt("lDy", lDy).putInt("rDx", rDx).putInt("rDy", rDy)
             .apply()
     }
@@ -65,6 +66,7 @@ data class Settings(
                 landscape = p.getBoolean("landscape", d.landscape),
                 split = p.getBoolean("split", d.split),
                 split40 = p.getBoolean("split40", d.split40),
+                trackpadHid = p.getBoolean("trackpadHid", d.trackpadHid),
                 volEnter = p.getBoolean("volEnter", d.volEnter),
                 volMode = p.getInt("volMode", d.volMode),
                 // 前の「音量ボタン」の設定（0 クリック／1 ＋を⏎／2 使わない）から引き継ぐ

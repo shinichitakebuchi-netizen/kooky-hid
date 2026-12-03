@@ -261,6 +261,9 @@ private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var 
     var noPad = false   // 速く打っている途中なので、動いてもトラックパッドにしない
     var drag = false    // 真ん中のパッド：タップしてすぐもう一度触れた → 押したままドラッグ
     var cleared = false // ⌫ の長押しで、上の帯のひらがなを消した
+    var slot = -1 // トラックパッドとしてつないだとき：iPad に送る指の番号（0〜4）
+    var cx = 0f   // 今の指の位置
+    var cy = 0f
     var ax = 0f   // 矢印パッドでなぞった量（まだ矢印にしていない分）
     var ay = 0f
 }
@@ -371,7 +374,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     var lastKey = 0L   // 最後にキーを打った時刻（速く打っている間はトラックパッドにしない）
                     var lastPadTap = 0L   // 真ん中のパッドを最後にタップした時刻（すぐ触れ直すとドラッグ）
                     var lastLayerTap = 0L
-                    var lastLayerCode = 0 // 記号キーを最後にタップした時刻（すぐもう一度で固定）
+                    var lastLayerCode = 0
+                    val lifted = ArrayList<Touch>()   // この回に離した指（トラックパッドとして送るとき、指を離したことを伝える）
+                    fun giveSlot(t: Touch, x: Float, y: Float) {
+                        t.cx = x; t.cy = y
+                        if (!Hid.trackpadMode || t.slot >= 0) return
+                        val used = ts.values.map { it.slot }.toSet()
+                        t.slot = (0..4).firstOrNull { it !in used } ?: -1
+                    } // 記号キーを最後にタップした時刻（すぐもう一度で固定）
                     var layerUsed = false // 記号キーを押している間に、ほかのキーを打った
                     while (true) {
                         val deadline = (ts.values.filter { it.mode == PENDING || it.mode == AP_WAIT }.map { it.t0 + HOLD_MS } +
@@ -423,7 +433,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 }
                                 // トラックパッド（固定）：どこをなぞってもポインタ。タップではクリックしない（クリックは左右のボタン）
                                 if (Keys.fullPad && !KeyCalib.running) {
-                                    ts[c.id] = Touch(-1, p.x, p.y, now, PAD, 0)
+                                    ts[c.id] = Touch(-1, p.x, p.y, now, PAD, 0).also { giveSlot(it, p.x, p.y) }
                                     c.consume()
                                     continue
                                 }
@@ -445,7 +455,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         pressed.remove(i)   // 「なぞってポインタ」がオフなら、真ん中の空白は何もしない
                                     } else if (r.kind == KeyLayout.PADAREA) {
                                         pressed.remove(i)
-                                        val t = Touch(i, p.x, p.y, now, PAD, 0).also { it.r = r }
+                                        val t = Touch(i, p.x, p.y, now, PAD, 0).also { it.r = r; giveSlot(it, p.x, p.y) }
                                         ts[c.id] = t
                                         padActive = true
                                     } else if (r.kind == KeyLayout.ARROWPAD) {
@@ -487,6 +497,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 }
                                 if (t.mode == FWAIT && hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
                                     t.mode = PAD
+                                    giveSlot(t, c.position.x, c.position.y)
                                     padActive = true
                                 }
                                 if (t.mode == FHELD) {
@@ -502,8 +513,15 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 if (t.mode == PENDING && !t.noPad &&
                                     hypot(c.position.x - t.sx, c.position.y - t.sy) > slop) {
                                     t.mode = PAD
+                                    giveSlot(t, c.position.x, c.position.y)
                                     pressed.remove(t.i)
                                     padActive = true
+                                }
+                                if (t.mode == PAD && Hid.trackpadMode) {
+                                    // トラックパッドとしてつないでいるとき：指の位置をそのまま送る（スクロールやジェスチャーは iPad が判断）
+                                    t.cx = c.position.x; t.cy = c.position.y
+                                    c.consume()
+                                    continue
                                 }
                                 if (t.mode == PAD) {
                                     val dx = c.position.x - c.previousPosition.x
@@ -535,6 +553,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 c.consume()
                             } else if (c.previousPressed) {
                                 val t = ts.remove(c.id)
+                                if (t != null && t.slot >= 0) { t.cx = c.position.x; t.cy = c.position.y; lifted.add(t) }
                                 if (t != null && (t.mode == FWAIT || t.mode == FHELD)) {
                                     if (t.mode == FWAIT) { ui.buzz(); Keys.volPress(1) }   // タップ → クリック
                                     else Keys.buttonUp(1)
@@ -588,6 +607,17 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 if (ts.values.none { it.mode == PAD }) padActive = false
                                 c.consume()
                             }
+                        }
+                        // トラックパッドとしてつないでいるとき：今触れている指（と離した指）を1回分まとめて送る
+                        if (Hid.trackpadMode) {
+                            val on = ts.values.filter { it.slot >= 0 && it.mode == PAD }
+                            if (on.isNotEmpty() || lifted.isNotEmpty()) {
+                                val list = ArrayList<Hid.Contact>()
+                                for (t in on) list.add(Hid.Contact(t.slot, t.cx / W, t.cy / H, true))
+                                for (t in lifted) list.add(Hid.Contact(t.slot, t.cx / W, t.cy / H, false))
+                                Hid.touchFrame(list)
+                            }
+                            lifted.clear()
                         }
                     }
                 } } finally {

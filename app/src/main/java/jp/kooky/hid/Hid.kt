@@ -38,6 +38,76 @@ object Hid {
     private const val PREFS_HOST = "host"
     private const val ID_KEYBOARD = 1
     private const val ID_MOUSE = 2
+    private const val ID_PAD = 3
+
+    /** トラックパッドとしてつなぐ（試験中）。変えたら登録し直す。iPad 側はペアリングのやり直しが必要 */
+    @Volatile var trackpadMode = false
+        private set
+
+    /** 起動したとき（登録する前）に設定を読む */
+    fun initTrackpad(on: Boolean) { trackpadMode = on }
+
+    fun setTrackpad(on: Boolean, ctx: Context) {
+        if (on == trackpadMode) return
+        trackpadMode = on
+        stop()
+        start(ctx)
+    }
+
+    /** トラックパッドの指1本（x・y は 0〜1） */
+    class Contact(val id: Int, val x: Float, val y: Float, val tip: Boolean)
+
+    private const val PAD_X = 1400   // 140.0mm（0.1mm 単位）
+    private const val PAD_Y = 600    // 60.0mm
+
+    // Apple のアクセサリ設計ガイドラインのトラックパッドの例（14.3.2）に合わせた形。指は5本まで
+    private fun padDescriptor(): IntArray {
+        val head = intArrayOf(
+            0x05, 0x0D, 0x09, 0x05, 0xA1, 0x01, 0x85, ID_PAD,
+            0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x09, 0x56, 0x75, 0x10, 0x95, 0x01, 0x81, 0x02,   // Scan Time
+            0x25, 0x01, 0x75, 0x01, 0x09, 0x57, 0xB1, 0x02,                                           // Surface Switch（feature）
+            0x26, 0xFF, 0x7F, 0x75, 0x0F, 0x09, 0xA1, 0xB1, 0x02,                                     // Report Rate（feature）
+            0x05, 0x09, 0x25, 0x01, 0x19, 0x01, 0x29, 0x02, 0x95, 0x02, 0x75, 0x01, 0x81, 0x02,       // ボタン1・2
+            0x95, 0x06, 0x81, 0x01,
+        )
+        val finger = intArrayOf(
+            0x05, 0x0D, 0x09, 0x22, 0xA1, 0x00,
+            0x45, 0x00, 0x55, 0x00, 0x65, 0x00,
+            0x25, 0x01, 0x75, 0x01, 0x95, 0x02, 0x09, 0x42, 0x09, 0x47, 0x81, 0x02,                   // Tip・Confidence
+            0x09, 0x38, 0x25, 0x05, 0x75, 0x06, 0x95, 0x01, 0x81, 0x02,                               // Transducer Index
+            0x05, 0x01, 0x35, 0x00,
+            0x46, PAD_X and 0xFF, PAD_X shr 8, 0x26, PAD_X and 0xFF, PAD_X shr 8,
+            0x75, 0x0C, 0x55, 0x0E, 0x65, 0x11, 0x09, 0x30, 0x81, 0x02,                               // X
+            0x46, PAD_Y and 0xFF, PAD_Y shr 8, 0x26, PAD_Y and 0xFF, PAD_Y shr 8,
+            0x09, 0x31, 0x81, 0x02,                                                                   // Y
+            0xC0,
+        )
+        return head + finger + finger + finger + finger + finger + intArrayOf(0xC0)
+    }
+
+    private fun descriptor(): ByteArray {
+        val base = DESCRIPTOR.map { it.toInt() and 0xFF }.toIntArray()
+        val all = if (trackpadMode) base + padDescriptor() else base
+        return all.map { it.toByte() }.toByteArray()
+    }
+
+    /** 指の位置を1回分送る（入っていない番号の指は「触れていない」） */
+    fun touchFrame(list: List<Contact>) {
+        val r = ByteArray(23)
+        val scan = ((android.os.SystemClock.uptimeMillis() * 10) and 0xFFFF).toInt()   // 100µs 単位
+        r[0] = (scan and 0xFF).toByte(); r[1] = (scan shr 8).toByte()
+        r[2] = 0
+        for (c in list) {
+            if (c.id !in 0..4) continue
+            val x = (c.x.coerceIn(0f, 1f) * PAD_X).toInt()
+            val y = (c.y.coerceIn(0f, 1f) * PAD_Y).toInt()
+            val v = (if (c.tip) 1 else 0) or (1 shl 1) or (c.id shl 2) or (x shl 8) or (y shl 20)
+            val o = 3 + c.id * 4
+            r[o] = (v and 0xFF).toByte(); r[o + 1] = ((v shr 8) and 0xFF).toByte()
+            r[o + 2] = ((v shr 16) and 0xFF).toByte(); r[o + 3] = ((v ushr 24) and 0xFF).toByte()
+        }
+        send(ID_PAD, r)
+    }
 
     private var appCtx: Context? = null
     private var adapter: BluetoothAdapter? = null
@@ -130,7 +200,7 @@ object Hid {
     private fun register(h: BluetoothHidDevice) {
         val sdp = BluetoothHidDeviceAppSdpSettings(
             "Kooky Keys", "Keyboard and Trackpad", "Kooky",
-            BluetoothHidDevice.SUBCLASS1_COMBO, DESCRIPTOR,
+            BluetoothHidDevice.SUBCLASS1_COMBO, descriptor(),
         )
         // 遅延を減らすため、送信の間隔を短めにお願いする（QoS）。だめなら指定なしで登録し直す
         val qos = try {
@@ -186,6 +256,14 @@ object Hid {
         }
 
         override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) {
+            if (id.toInt() == ID_PAD) {
+                // feature：Surface Switch＝1（いつも指を送る）、Report Rate＝100Hz。input：指なし
+                val data = if (type == BluetoothHidDevice.REPORT_TYPE_FEATURE) {
+                    val v = 1 or (100 shl 1); byteArrayOf((v and 0xFF).toByte(), (v shr 8).toByte())
+                } else ByteArray(23)
+                try { hid?.replyReport(device, type, id, data) } catch (_: Exception) {}
+                return
+            }
             val size = if (id.toInt() == ID_MOUSE) 5 else 8
             try { hid?.replyReport(device, type, id, ByteArray(size)) } catch (_: Exception) {}
         }

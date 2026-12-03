@@ -97,7 +97,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var st by remember { mutableStateOf(Settings.load(prefs)) }
-            val update: (Settings) -> Unit = { n -> st = n; n.save(prefs) }
+            val update: (Settings) -> Unit = { n ->
+                val tpChanged = n.trackpadHid != st.trackpadHid
+                st = n; n.save(prefs)
+                if (tpChanged && Hid.hasPermission(this)) Hid.setTrackpad(n.trackpadHid, this)
+            }
             var tick by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }   // 移ろい用
             val light = remember(st.theme, tick) { Theme.isLight(st.theme) }
@@ -120,6 +124,7 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        Hid.initTrackpad(Settings.load(prefs).trackpadHid)
         if (Hid.hasPermission(this)) Hid.start(this) else requestPerms()
     }
 
@@ -779,7 +784,10 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     NavRow(ui, "スクロールの速さ", String.format("%.1f", st.scrollSpeed)) { page = "pointer" }
                     Sep(ui)
                     ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
+                    Sep(ui)
+                    ToggleRow(ui, "トラックパッドとしてつなぐ（試験中）", st.trackpadHid) { update(st.copy(trackpadHid = it)) }
                 }
+                Foot(ui, "オンにすると、iPadのトラックパッドと同じように、2本指の横スクロールや3本指のスワイプが使えるかもしれません。切り替えたら、iPadの「設定」→「Bluetooth」でDuoの接続を解除して、もう一度つなぎ直してください。")
 
                 Section(ui, "画面")
                 Group(ui) {
