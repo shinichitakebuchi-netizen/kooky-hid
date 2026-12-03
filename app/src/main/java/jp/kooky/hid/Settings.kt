@@ -66,7 +66,7 @@ data class Settings(
                 landscape = p.getBoolean("landscape", d.landscape),
                 split = p.getBoolean("split", d.split),
                 split40 = p.getBoolean("split40", d.split40),
-                trackpadHid = p.getBoolean("trackpadHid", d.trackpadHid),
+                trackpadHid = false,   // 試験したが iPad がトラックパッドとして認識しなかったので、いつもオフ
                 volEnter = p.getBoolean("volEnter", d.volEnter),
                 volMode = p.getInt("volMode", d.volMode),
                 // 前の「音量ボタン」の設定（0 クリック／1 ＋を⏎／2 使わない）から引き継ぐ

@@ -784,10 +784,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     NavRow(ui, "スクロールの速さ", String.format("%.1f", st.scrollSpeed)) { page = "pointer" }
                     Sep(ui)
                     ToggleRow(ui, "スクロールの向きを逆にする", st.scrollInvert) { update(st.copy(scrollInvert = it)) }
-                    Sep(ui)
-                    ToggleRow(ui, "トラックパッドとしてつなぐ（試験中）", st.trackpadHid) { update(st.copy(trackpadHid = it)) }
                 }
-                Foot(ui, "オンにすると、iPadのトラックパッドと同じように、2本指の横スクロールや3本指のスワイプが使えるかもしれません。切り替えたら、iPadの「設定」→「Bluetooth」でDuoの接続を解除して、もう一度つなぎ直してください。")
 
                 Section(ui, "画面")
                 Group(ui) {
