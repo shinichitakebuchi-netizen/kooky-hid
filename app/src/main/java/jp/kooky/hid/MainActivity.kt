@@ -257,15 +257,16 @@ private fun TopBar(ui: Ui, wide: Boolean, tab: Int, onTab: (Int) -> Unit, showTy
             // 接続ボタン：押している間はトラックパッドモード、さっとタップで接続先
             val padOn = Keys.fullPad
             val onStatusNow by rememberUpdatedState(onStatus)
+            val onIpadNow by rememberUpdatedState(onIpad)
             Row(
                 Modifier.height(38.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (padOn) ui.c.tint else ui.c.navFill)
                     .pointerInput(Unit) {
-                        // 長押しかダブルタップでトラックパッド（固定）。トラックパッド中はタップで戻る。ふだんのタップは接続先
+                        // タップ：接続先（トラックパッド中なら戻る）。長押し：iPadの操作（ホーム・アプリ切替など）
+                        // トラックパッドの切り替えは音量ボタンに割り当てる
                         detectTapGestures(
                             onTap = { ui.buzz(); if (Keys.fullPad) Keys.fullPad = false else onStatusNow() },
-                            onDoubleTap = { ui.buzz(); Keys.fullPad = !Keys.fullPad },
-                            onLongPress = { ui.buzz(); Keys.fullPad = true },
+                            onLongPress = { ui.buzz(); onIpadNow() },
                         )
                     }
                     .padding(horizontal = 14.dp),
@@ -717,7 +718,7 @@ private fun SettingsScreen(ui: Ui, st: Settings, update: (Settings) -> Unit, ope
                     Sep(ui)
                     SegRow(ui, "iPad側の配列", listOf("US", "JIS"), if (st.jis) 1 else 0) { update(st.copy(jis = it == 1)) }
                 }
-                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。左上の緑の点のボタンを長押しかダブルタップすると、キーボード全体がトラックパッドになります。もう一度タップで戻ります。")
+                Foot(ui, "音量ボタンには、クリックやエンター、トラックパッド（押している間）などを割り当てられます。配列は、iPadがDuoをどちらの配列として受け取っているかに合わせます。左上の緑の点のボタンを長押しすると、iPadの操作（ホーム・アプリ切替など）が開きます。音量ボタンに「トラックパッドの切り替え」を割り当てると、キーボード全体がトラックパッドになります。")
 
                 Section(ui, "なぞってポインタ")
                 Group(ui) {
