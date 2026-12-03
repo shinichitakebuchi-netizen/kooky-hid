@@ -335,6 +335,23 @@ object Hid {
 
     @Volatile private var quietUntil = 0L
 
+    /**
+     * 横スクロール：iPad はマウスの横スクロール（AC Pan）を受け取らないようなので、
+     * Mac と同じく「⇧ を押しながらホイール」で送る
+     */
+    fun hscrollShift(n: Int, mods: Int, keys: List<Int>) {
+        val kb = ByteArray(8); kb[0] = (mods or HidKeys.SHIFT).toByte()
+        keys.take(6).forEachIndexed { i, k -> kb[2 + i] = k.toByte() }
+        send(ID_KEYBOARD, kb)
+        synchronized(mLock) {
+            if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true)
+            send(ID_MOUSE, byteArrayOf(mButtons.toByte(), 0, 0, n.coerceIn(-127, 127).toByte(), 0))
+        }
+        val back = ByteArray(8); back[0] = mods.toByte()
+        keys.take(6).forEachIndexed { i, k -> back[2 + i] = k.toByte() }
+        send(ID_KEYBOARD, back)
+    }
+
     /** 何も変わらない報告を送る（トラックパッドモードの間、Bluetooth を省電力にさせないため） */
     fun keepAlive() {
         if (!connected) return

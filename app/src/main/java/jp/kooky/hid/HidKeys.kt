@@ -252,7 +252,7 @@ object Keys {
         Hid.mouse(buttons, dx, dy, 0)
     }
     fun scroll(n: Int) { if (n != 0) Hid.mouse(buttons, 0, 0, n) }
-    fun hscroll(n: Int) { if (n != 0) Hid.mouse(buttons, 0, 0, 0, n) }
+    fun hscroll(n: Int) { if (n != 0) Hid.hscrollShift(n, if (held.isEmpty()) 0 else mask(), held.toList()) }
 
     /** 接続が切れたときなどに全部離す */
     fun releaseAll() {
