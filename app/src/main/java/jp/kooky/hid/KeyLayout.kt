@@ -319,15 +319,16 @@ object KeyLayout {
         val star = if (jisLayout) sy2("*", 0x34, "", true) else sy2("*", 0x25, "", true)
         val plus = if (jisLayout) sy2("+", 0x33, "", true) else sy2("+", 0x2E, "", true)
         val eq = if (jisLayout) sy2("=", 0x2D, "", true) else sy2("=", 0x2E, "")
+        // 左に数字、右に十字キー。「前へ」「次へ」はフォームの入力欄やセルの移動（⇧tab／tab）
         return listOf(
-            listOf(sc("⇤", HidKeys.SHIFT, HidKeys.TAB), kk("↑", HidKeys.UP), kk("⇥", HidKeys.TAB), g,
-                d(7), d(8), d(9), g, sy2("/", 0x38, ""), Def("⌫", HidKeys.BACKSPACE, 1f)),
-            listOf(kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT), g,
-                d(4), d(5), d(6), g, star, sy2("-", 0x2D, "")),
-            listOf(sc("取り消す", C, 0x1D), sc("コピー", C, 0x06), sc("ペースト", C, 0x19), g,
-                d(1), d(2), d(3), g, plus, Def("⏎", HidKeys.ENTER, 1f, tall = true)),
-            listOf(kk("esc", HidKeys.ESC), sy2(",", 0x36, ""), sy2("%", 0x22, "", true), g,
-                d(0).copy(w = 2f), sy2(".", 0x37, ""), g, eq, gapOf(1f)),
+            listOf(d(7), d(8), d(9), sy2("/", 0x38, ""), g,
+                sc("前へ", HidKeys.SHIFT, HidKeys.TAB), kk("↑", HidKeys.UP), kk("次へ", HidKeys.TAB), Def("⌫", HidKeys.BACKSPACE, 1f)),
+            listOf(d(4), d(5), d(6), star, g,
+                kk("←", HidKeys.LEFT), kk("↓", HidKeys.DOWN), kk("→", HidKeys.RIGHT), Def("⏎", HidKeys.ENTER, 1f, tall = true)),
+            listOf(d(1), d(2), d(3), sy2("-", 0x2D, ""), g,
+                sc("取り消す", C, 0x1D), sc("コピー", C, 0x06), sc("ペースト", C, 0x19), gapOf(1f)),
+            listOf(d(0).copy(w = 2f), sy2(".", 0x37, ""), plus, g,
+                kk("esc", HidKeys.ESC), sy2(",", 0x36, ""), sy2("%", 0x22, "", true), eq),
         )
     }
 
