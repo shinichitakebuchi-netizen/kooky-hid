@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -244,7 +246,9 @@ private const val PAD = 2
 private const val NOW = 3       // すぐ反応するキー（文字の3段以外）
 private const val AP_WAIT = 4   // 矢印パッド：触れたところ（タップか、なぞるか、長押しか待つ）
 private const val AP_SWIPE = 5  // 矢印パッド：なぞっている
+private const val BTN = 6       // ポインタ操作中に出るクリックボタン
 private const val HOLD_MS = 380L
+private const val CLICK_SHOW_MS = 1500L
 private const val CLEAR_MS = 600L   // ⌫ をこれ以上押し続けると、上の帯のひらがなを全部消す
 
 private class Touch(val i: Int, val sx: Float, val sy: Float, val t0: Long, var mode: Int, val code: Int) {
@@ -276,6 +280,14 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
     val shift = (Keys.mods[HidKeys.SHIFT] ?: Keys.OFF) != Keys.OFF
     val pressed = remember { mutableStateListOf<Int>() }
     var padActive by remember { mutableStateOf(false) }
+    // ポインタを動かしている間（と離してから少しの間）は、左右の端にクリックボタンを出す
+    var showClick by remember { mutableStateOf(false) }
+    var btnHeld by remember { mutableIntStateOf(0) }
+    LaunchedEffect(padActive, btnHeld) {
+        if (padActive || btnHeld > 0) showClick = true
+        else { delay(CLICK_SHOW_MS); showClick = false }
+    }
+    val showClickNow by rememberUpdatedState(showClick)
     var layer by remember { mutableStateOf(0) }   // 0 ふつう・1 記号・2 fn（一体型）
     var symLock by remember { mutableStateOf(false) }   // 記号の面を固定中（ダブルタップ）
     var symOneShot by remember { mutableStateOf(false) } // 記号キーを1回タップ → 次の1文字だけ記号
@@ -293,6 +305,16 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
         val top0 = if (wide) 0f else max(0f, H - rowH.sum())   // 縦向きは下にそろえる
         val rects = remember(st.jis, layer, W, H, wide, st.split, st.split40, st.splitGap) { buildRects(rows, rowH, top0, W, st.splitGap) }
         val half = W / 2
+        // クリックボタンの場所：左右の端。上が左クリック、下が右クリック
+        val btnW = 76f * dens
+        fun clickBtnAt(x: Float, y: Float): Int {
+            if (x >= btnW && x <= W - btnW) return 0
+            return when {
+                y >= H * 0.05f && y < H * 0.58f -> 1
+                y >= H * 0.61f && y < H * 0.97f -> 2
+                else -> 0
+            }
+        }
         val rectsNow by rememberUpdatedState(rects)
         val zoneTop = rects.filter { it.zone }.minOfOrNull { it.y } ?: 0f
         val zoneBottom = rects.filter { it.zone }.maxOfOrNull { it.y + it.h } ?: 0f
@@ -369,6 +391,17 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                         for (c in ev.changes) {
                             if (c.pressed && !c.previousPressed) {
                                 val p: Offset = c.position
+                                if (showClickNow && !KeyCalib.running) {
+                                    val b = clickBtnAt(p.x, p.y)
+                                    if (b != 0) {
+                                        ui.buzz()
+                                        Keys.buttonDown(b)   // 押している間は押しっぱなし（反対の指でなぞるとドラッグ）
+                                        ts[c.id] = Touch(-1, p.x, p.y, now, BTN, b)
+                                        btnHeld++
+                                        c.consume()
+                                        continue
+                                    }
+                                }
                                 val left = p.x < half
                                 val qx = p.x - (if (left) stNow.lDx else stNow.rDx) * dens
                                 val qy = p.y - (if (left) stNow.lDy else stNow.rDy) * dens
@@ -462,6 +495,12 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                 c.consume()
                             } else if (c.previousPressed) {
                                 val t = ts.remove(c.id)
+                                if (t != null && t.mode == BTN) {
+                                    Keys.buttonUp(t.code)
+                                    btnHeld = max(0, btnHeld - 1)
+                                    c.consume()
+                                    continue
+                                }
                                 if (t != null && t.r != null) {
                                     pressed.remove(t.i)
                                     val r = t.r!!
@@ -501,6 +540,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     }
                 } } finally {
                     Keys.releaseAll()
+                    btnHeld = 0
                     pressed.clear()
                     padActive = false
                 }
@@ -605,6 +645,27 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                     contentAlignment = Alignment.Center,
                 ) {
                     T(label, ui.style(if (label.length > 1) 13 else 19, fgCol, modState != Keys.OFF))
+                }
+            }
+            if (showClick) {
+                val c = ui.c
+                for (side in 0..1) {
+                    val x = if (side == 0) 0f else W - btnW
+                    for (b in 1..2) {
+                        val y0 = if (b == 1) H * 0.05f else H * 0.61f
+                        val y1 = if (b == 1) H * 0.58f else H * 0.97f
+                        Box(
+                            Modifier.offset { IntOffset(x.roundToInt(), y0.roundToInt()) }
+                                .size((btnW / dens).dp, ((y1 - y0) / dens).dp)
+                                .padding(3.dp)
+                                .shadow(2.dp, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (b == 1) c.tint else c.keyF),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            T(if (b == 1) "クリック" else "右\nクリック", ui.style(13, if (b == 1) Color.White else c.keyText, true))
+                        }
+                    }
                 }
             }
         }
