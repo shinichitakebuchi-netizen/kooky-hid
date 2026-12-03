@@ -334,6 +334,13 @@ object Hid {
         io.execute { sendNow(h, d, id, data) }
     }
 
+    /** 1回だけ試す（ポインタの動きなど、1つ抜けても困らないもの） */
+    private fun sendFast(id: Int, data: ByteArray) {
+        val h = hid ?: return
+        val d = host ?: return
+        io.execute { try { if (h.sendReport(d, id, data)) lastSent = android.os.SystemClock.uptimeMillis() } catch (_: Exception) {} }
+    }
+
     /** 送れなかったとき（Bluetooth が混んでいるとき）は少し待って送り直す。離す報告が抜けると長押しになるため */
     @Volatile private var lastSent = 0L
     private const val WAKE_MS = 150L
@@ -350,30 +357,34 @@ object Hid {
      * クリック（押して離す）。押す→15ms→離す の順で送り、念のため 60ms 後にもう一度「離した」状態を送る。
      * （押した報告と離した報告が続けて届かないと、iPad が長押しと受け取ることがあるため）
      */
-    fun click(b: Int) {
+    fun click(b: Int, mods: Int = 0, keys: List<Int> = emptyList()) {
         val h = hid ?: return
         val d = host ?: return
         synchronized(mLock) {
             if (pdx != 0 || pdy != 0 || pw != 0 || ph != 0) flushLocked(force = true)
             // クリックの前後しばらくはポインタの動きを送らない（押している間に動くとドラッグ・長押し扱いになりやすい）
-            quietUntil = android.os.SystemClock.uptimeMillis() + 300
+            quietUntil = android.os.SystemClock.uptimeMillis() + 120
         }
-        io.execute {
-            // しばらく何も送っていないと、Bluetooth が省電力（スニフ）になっていて、
-            // 「押した」と「離した」の間が大きく空いて届くことがある（＝iPad では長押し）。
-            // そこで先に何も変わらない報告を送って起こし、少し待ってからクリックする
-            if (android.os.SystemClock.uptimeMillis() - lastSent > 250) {
-                sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
-                try { Thread.sleep(WAKE_MS) } catch (_: InterruptedException) {}
+        // 待ち時間は io の中で sleep せずに予約で行う（sleep するとその間ポインタの動きが止まってカクつく）
+        val idle = android.os.SystemClock.uptimeMillis() - lastSent > 250
+        val t0 = if (idle) WAKE_MS else 0L
+        fun mouseNow(btn: Int) = sendNow(h, d, ID_MOUSE, byteArrayOf(btn.toByte(), 0, 0, 0, 0))
+        try {
+            // しばらく何も送っていないと Bluetooth が省電力になっていて、「押した」と「離した」の間が空いて届く（＝長押し）。
+            // 先に何も変わらない報告を送って起こしてからクリックする
+            if (idle) io.execute { mouseNow(synchronized(mLock) { mButtons }) }
+            if (mods != 0) {   // ⇧＋クリックなど：クリックの間だけ修飾キーを押す
+                val kb = ByteArray(8); kb[0] = mods.toByte(); keys.take(6).forEachIndexed { i, k -> kb[2 + i] = k.toByte() }
+                io.schedule({ sendNow(h, d, ID_KEYBOARD, kb) }, t0, TimeUnit.MILLISECONDS)
+                val back = ByteArray(8); keys.take(6).forEachIndexed { i, k -> back[2 + i] = k.toByte() }
+                io.schedule({ sendNow(h, d, ID_KEYBOARD, back) }, t0 + 60, TimeUnit.MILLISECONDS)
             }
-            val base = synchronized(mLock) { mButtons }
-            sendNow(h, d, ID_MOUSE, byteArrayOf((base or b).toByte(), 0, 0, 0, 0))
-            try { Thread.sleep(8) } catch (_: InterruptedException) {}
-            // 「離した」は念のため何度か送る（どれか1つ届けばよい）
-            for (wait in longArrayOf(0, 40, 100, 250)) {
-                if (wait > 0) try { Thread.sleep(wait) } catch (_: InterruptedException) {}
-                sendNow(h, d, ID_MOUSE, byteArrayOf(synchronized(mLock) { mButtons }.toByte(), 0, 0, 0, 0))
+            io.schedule({ mouseNow(synchronized(mLock) { mButtons } or b) }, t0, TimeUnit.MILLISECONDS)
+            for (wait in longArrayOf(15, 55, 155)) {   // 「離した」は念のため何度か送る
+                io.schedule({ mouseNow(synchronized(mLock) { mButtons }) }, t0 + wait, TimeUnit.MILLISECONDS)
             }
+        } catch (_: Exception) {}
+    }
         }
     }
 
@@ -445,7 +456,8 @@ object Hid {
         do {
             val sx = x.coerceIn(-127, 127); val sy = y.coerceIn(-127, 127)
             val sw = w.coerceIn(-127, 127); val sh = h.coerceIn(-127, 127)
-            send(ID_MOUSE, byteArrayOf(b.toByte(), sx.toByte(), sy.toByte(), sw.toByte(), sh.toByte()))
+            val rep = byteArrayOf(b.toByte(), sx.toByte(), sy.toByte(), sw.toByte(), sh.toByte())
+            if (force) send(ID_MOUSE, rep) else sendFast(ID_MOUSE, rep)   // 動きだけの報告は送り直さない（待つとカクつく）
             x -= sx; y -= sy; w -= sw; h -= sh
         } while (x != 0 || y != 0 || w != 0 || h != 0)
     }

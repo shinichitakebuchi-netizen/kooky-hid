@@ -531,7 +531,7 @@ private fun KeyboardArea(ui: Ui, st: Settings, update: (Settings) -> Unit, wide:
                                         // 2本指：縦と横のスクロール（指それぞれの動きの平均）
                                         accS += dy / dens * stNow.scrollSpeed / pads
                                         accH += dx / dens * stNow.scrollSpeed / pads
-                                        val stepDp = 12f
+                                        val stepDp = 8f   // 小さいほど細かく（なめらかに）送る
                                         val steps = (accS / stepDp).toInt()
                                         if (steps != 0) {
                                             accS -= steps * stepDp

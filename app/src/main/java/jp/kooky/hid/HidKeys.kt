@@ -231,12 +231,8 @@ object Keys {
     fun volPress(b: Int) {
         markUsed()
         val m = mask()
-        if (m != 0) Hid.keyboard(m, held.toList())   // ⇧＋クリックなど
-        Hid.click(b)
-        if (m != 0) {
-            if (held.isEmpty()) Hid.keyboard(0, emptyList())
-            clearOnce()
-        }
+        Hid.click(b, m, held.toList())
+        if (m != 0) clearOnce()
     }
 
     fun volRelease(b: Int) {}
