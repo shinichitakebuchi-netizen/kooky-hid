@@ -385,8 +385,6 @@ object Hid {
             }
         } catch (_: Exception) {}
     }
-        }
-    }
 
     fun keyboard(mods: Int, keys: List<Int>) {
         val b = ByteArray(8)
